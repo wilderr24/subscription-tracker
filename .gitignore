@@ -36,7 +36,8 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
+# otomasyon gecici raporu
+.fiyat-raporu.md
 
 # generated native folders
 /ios

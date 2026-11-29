@@ -2,11 +2,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { Platform } from "react-native";
-import { abonelikBuAyda, para, useSubs } from "./store";
+import { abonelikBuAyda, para, taksitBuAyda, taksitDurumu, useSubs } from "./store";
 
 export type BildirimAyarlari = {
   acik: boolean;
   gunOnce: number; // ödemeden kaç gün önce haber verilsin (0 = ödeme günü)
+  saat: number; // 0..23
+  dakika: number; // 0..59
 };
 
 type Baglam = {
@@ -18,16 +20,52 @@ type Baglam = {
 
 const ANAHTAR = "bildirim-ayarlari-v1";
 const KANAL = "odeme-hatirlatma";
-const SAAT = 9; // bildirimler sabah 09:00'da gelir
-const KAC_AY_ILERI = 6; // bundan sonraki kaç ayın ödemesi planlansın
+const VARSAYILAN_SAAT = 9;
+const VARSAYILAN_DAKIKA = 0;
+const KAC_AY_ILERI = 12; // yıllık abonelikler de kapsansın diye 12 ay ileriye kadar taranır
 const EN_FAZLA = 50; // telefonlar ~64 planlı bildirim sınırı koyar
 
+const VARSAYILAN_AYARLAR: BildirimAyarlari = {
+  acik: false,
+  gunOnce: 1,
+  saat: VARSAYILAN_SAAT,
+  dakika: VARSAYILAN_DAKIKA,
+};
+
 const Ctx = createContext<Baglam>({
-  ayarlar: { acik: false, gunOnce: 1 },
+  ayarlar: VARSAYILAN_AYARLAR,
   ayarlarYuklendi: false,
   ayarlariDegistir: async () => false,
   testGonder: async () => false,
 });
+
+export function saatFormatla(saat: number, dakika: number) {
+  return `${String(saat).padStart(2, "0")}:${String(dakika).padStart(2, "0")}`;
+}
+
+function ayarlariTemizle(ham: Partial<BildirimAyarlari>): BildirimAyarlari {
+  const saat =
+    typeof ham.saat === "number" && Number.isInteger(ham.saat) && ham.saat >= 0 && ham.saat <= 23
+      ? ham.saat
+      : VARSAYILAN_SAAT;
+  const dakika =
+    typeof ham.dakika === "number" &&
+    Number.isInteger(ham.dakika) &&
+    ham.dakika >= 0 &&
+    ham.dakika <= 59
+      ? ham.dakika
+      : VARSAYILAN_DAKIKA;
+  const gunOnce =
+    typeof ham.gunOnce === "number" && Number.isInteger(ham.gunOnce) && ham.gunOnce >= 0
+      ? ham.gunOnce
+      : 1;
+  return {
+    acik: Boolean(ham.acik),
+    gunOnce,
+    saat,
+    dakika,
+  };
+}
 
 // Uygulama açıkken de bildirim görünsün
 Notifications.setNotificationHandler({
@@ -67,18 +105,21 @@ function gunEtiketi(gunOnce: number) {
 }
 
 export function BildirimProvider({ children }: { children: ReactNode }) {
-  const { tumKayitlar } = useSubs();
-  const [ayarlar, setAyarlar] = useState<BildirimAyarlari>({ acik: false, gunOnce: 1 });
+  const { tumKayitlar, tumTaksitler } = useSubs();
+  const [ayarlar, setAyarlar] = useState<BildirimAyarlari>(VARSAYILAN_AYARLAR);
   const [ayarlarYuklendi, setAyarlarYuklendi] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(ANAHTAR)
-      .then((v) => v && setAyarlar({ acik: false, gunOnce: 1, ...JSON.parse(v) }))
+      .then((v) => {
+        if (!v) return;
+        setAyarlar(ayarlariTemizle(JSON.parse(v)));
+      })
       .catch(() => {})
       .finally(() => setAyarlarYuklendi(true));
   }, []);
 
-  // Abonelikler ya da ayarlar değişince tüm hatırlatıcıları baştan kurar
+  // Abonelikler, taksitler ya da ayarlar değişince tüm hatırlatıcıları baştan kurar
   useEffect(() => {
     if (!ayarlarYuklendi) return;
     let iptal = false;
@@ -94,10 +135,17 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
 
         for (const abonelik of tumKayitlar) {
           if (abonelik.silinmeTarihi) continue;
+          const yillikOdemeAyi =
+            abonelik.odemeAyi ?? new Date(abonelik.baslangicTarihi).getMonth();
           for (let k = 0; k <= KAC_AY_ILERI; k++) {
             const ayBasi = new Date(simdi.getFullYear(), simdi.getMonth() + k, 1);
             if (!abonelikBuAyda(abonelik, ayBasi)) continue;
-            const aydakiGunSayisi = new Date(ayBasi.getFullYear(), ayBasi.getMonth() + 1, 0).getDate();
+            if (abonelik.periyot === "yillik" && ayBasi.getMonth() !== yillikOdemeAyi) continue;
+            const aydakiGunSayisi = new Date(
+              ayBasi.getFullYear(),
+              ayBasi.getMonth() + 1,
+              0,
+            ).getDate();
             const odeme = new Date(
               ayBasi.getFullYear(),
               ayBasi.getMonth(),
@@ -107,15 +155,49 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
               odeme.getFullYear(),
               odeme.getMonth(),
               odeme.getDate() - ayarlar.gunOnce,
-              SAAT,
-              0,
+              ayarlar.saat,
+              ayarlar.dakika,
               0,
             );
             if (bildirimZamani.getTime() <= simdi.getTime()) continue;
+            const periyotEtiketi = abonelik.periyot === "yillik" ? "Yıllık" : "Aylık";
             adaylar.push({
               tarih: bildirimZamani,
               baslik: `${abonelik.ad} ödemesi ${gunEtiketi(ayarlar.gunOnce)}`,
-              govde: `${para(abonelik.tutar)} · ${abonelik.plan}`,
+              govde: `${para(abonelik.tutar)} (${periyotEtiketi}) · ${abonelik.plan}`,
+            });
+          }
+        }
+
+        for (const taksit of tumTaksitler) {
+          if (taksit.silinmeTarihi) continue;
+          for (let k = 0; k <= KAC_AY_ILERI; k++) {
+            const ayBasi = new Date(simdi.getFullYear(), simdi.getMonth() + k, 1);
+            if (!taksitBuAyda(taksit, ayBasi)) continue;
+            const aydakiGunSayisi = new Date(
+              ayBasi.getFullYear(),
+              ayBasi.getMonth() + 1,
+              0,
+            ).getDate();
+            const odeme = new Date(
+              ayBasi.getFullYear(),
+              ayBasi.getMonth(),
+              Math.min(taksit.odemeGunu, aydakiGunSayisi),
+            );
+            const bildirimZamani = new Date(
+              odeme.getFullYear(),
+              odeme.getMonth(),
+              odeme.getDate() - ayarlar.gunOnce,
+              ayarlar.saat,
+              ayarlar.dakika,
+              0,
+            );
+            if (bildirimZamani.getTime() <= simdi.getTime()) continue;
+            const durum = taksitDurumu(taksit, ayBasi);
+            adaylar.push({
+              tarih: bildirimZamani,
+              baslik: `${taksit.ad} taksiti ${gunEtiketi(ayarlar.gunOnce)}`,
+              govde: `${para(taksit.aylikTutar)} · ${durum.kacinci}/${durum.toplam}. taksit · ${taksit.kartAdi}`,
             });
           }
         }
@@ -141,11 +223,10 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
     return () => {
       iptal = true;
     };
-  }, [tumKayitlar, ayarlar, ayarlarYuklendi]);
+  }, [tumKayitlar, tumTaksitler, ayarlar, ayarlarYuklendi]);
 
-  // Açıksa izin ister. İzin verilmezse false döner.
   const ayarlariDegistir = async (yeni: Partial<BildirimAyarlari>) => {
-    const birlesik = { ...ayarlar, ...yeni };
+    const birlesik = ayarlariTemizle({ ...ayarlar, ...yeni });
     if (birlesik.acik && !(await izinVarMi(true))) {
       return false;
     }
@@ -157,7 +238,10 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
   const testGonder = async () => {
     if (!(await izinVarMi(true))) return false;
     await Notifications.scheduleNotificationAsync({
-      content: { title: "Test bildirimi", body: "Hatırlatıcılar çalışıyor 🎉" },
+      content: {
+        title: "Test bildirimi",
+        body: `Hatırlatıcılar ${saatFormatla(ayarlar.saat, ayarlar.dakika)} saati için aktif 🎉`,
+      },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: 5,

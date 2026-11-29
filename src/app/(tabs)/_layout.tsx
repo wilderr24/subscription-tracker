@@ -1,24 +1,103 @@
-import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { Tabs } from "expo-router";
+import { Easing } from "react-native";
+import type {
+  BottomTabSceneInterpolationProps,
+  TransitionSpec,
+} from "expo-router/build/react-navigation/bottom-tabs/types";
 import { R } from "../../lib/tema";
+
+// Sabit referans: Her render'da yeniden oluşturulup animasyonu sıfırlamasın diye modül düzeyinde tanımlandı
+const SEKME_GECIS_SPEC: TransitionSpec = {
+  animation: "timing",
+  config: {
+    duration: 210,
+    easing: Easing.out(Easing.cubic),
+  },
+};
+
+function sekmeStilInterpolator({ current }: BottomTabSceneInterpolationProps) {
+  return {
+    sceneStyle: {
+      opacity: current.progress.interpolate({
+        inputRange: [-1, 0, 1],
+        outputRange: [0, 1, 0],
+      }),
+      transform: [
+        {
+          translateX: current.progress.interpolate({
+            inputRange: [-1, 0, 1],
+            outputRange: [-14, 0, 14],
+          }),
+        },
+      ],
+    },
+  };
+}
 
 export default function TabsLayout() {
   return (
     <Tabs
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
+        lazy: false,
+        animation: "shift",
+        transitionSpec: SEKME_GECIS_SPEC,
+        sceneStyleInterpolator: sekmeStilInterpolator,
+        sceneStyle: { backgroundColor: R.bg },
         tabBarActiveTintColor: R.ana,
         tabBarInactiveTintColor: R.soluk,
-        tabBarLabelStyle: { fontWeight: "600", fontSize: 11 },
-        tabBarStyle: { height: 64, paddingTop: 6, paddingBottom: 8, borderTopWidth: 0, elevation: 12 },
+        tabBarLabelStyle: { fontWeight: "700", fontSize: 11 },
+        tabBarStyle: {
+          height: 66,
+          paddingTop: 7,
+          paddingBottom: 9,
+          backgroundColor: R.kart,
+          borderTopWidth: 1,
+          borderTopColor: R.cizgi,
+          elevation: 14,
+        },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: "Aboneliklerim",
+          title: "Ana Sayfa",
           tabBarIcon: ({ focused, size }) => (
-            <Ionicons name="wallet" size={size} color={focused ? R.ana : R.soluk} />
+            <Ionicons
+              name={focused ? "grid" : "grid-outline"}
+              size={size - 1}
+              color={focused ? R.ana : R.soluk}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="taksitler"
+        options={{
+          title: "Taksitler",
+          tabBarActiveTintColor: R.taksit,
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name={focused ? "card" : "card-outline"}
+              size={size}
+              color={focused ? R.taksit : R.soluk}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="harcamalar"
+        options={{
+          title: "Giderler",
+          sceneStyle: { backgroundColor: "#EAF3FC" },
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name={focused ? "pie-chart" : "pie-chart-outline"}
+              size={size}
+              color={focused ? R.ana : R.soluk}
+            />
           ),
         }}
       />
@@ -27,25 +106,11 @@ export default function TabsLayout() {
         options={{
           title: "Güncel",
           tabBarIcon: ({ focused, size }) => (
-            <Ionicons name="pricetags" size={size} color={focused ? R.ana : R.soluk} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="harcamalar"
-        options={{
-          title: "Giderler",
-          tabBarIcon: ({ focused, size }) => (
-            <Ionicons name="pie-chart" size={size} color={focused ? R.ana : R.soluk} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="ozel"
-        options={{
-          title: "Kendi Ekle",
-          tabBarIcon: ({ focused, size }) => (
-            <Ionicons name="create" size={size} color={focused ? R.ana : R.soluk} />
+            <Ionicons
+              name={focused ? "pricetags" : "pricetags-outline"}
+              size={size - 1}
+              color={focused ? R.ana : R.soluk}
+            />
           ),
         }}
       />
@@ -54,7 +119,11 @@ export default function TabsLayout() {
         options={{
           title: "Ayarlar",
           tabBarIcon: ({ focused, size }) => (
-            <Ionicons name="settings" size={size} color={focused ? R.ana : R.soluk} />
+            <Ionicons
+              name={focused ? "settings" : "settings-outline"}
+              size={size - 1}
+              color={focused ? R.ana : R.soluk}
+            />
           ),
         }}
       />

@@ -1,0 +1,55 @@
+name: Fiyat Kataloğunu Güncelle
+
+on:
+  schedule:
+    # Her Pazartesi sabah 09:00 TSİ (06:00 UTC) otomatik çalışır
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    # GitHub Actions sekmesinden tek tuşla elle de başlatılabilir
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  fiyat-kontrol:
+    name: Fiyatları Kontrol Et ve PR Aç
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js hazırla
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fiyat güncelleme scriptini çalıştır
+        env:
+          # İsteğe bağlı: Repo Settings -> Secrets -> Actions içine GEMINI_API_KEY eklersen
+          # resmi Türkiye fiyat sayfalarındaki değişiklikler de taranır.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node ./scripts/fiyat-guncelle.mjs
+
+      - name: Geçici rapor dosyasını PR gövdesi için ayır
+        id: rapor
+        run: |
+          if [ -f .fiyat-raporu.md ]; then
+            mv .fiyat-raporu.md /tmp/fiyat-raporu.md
+            echo "degisti=evet" >> "$GITHUB_OUTPUT"
+          else
+            echo "degisti=hayir" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Değişiklik varsa Pull Request oluştur veya güncelle
+        if: steps.rapor.outputs.degisti == 'evet'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore(fiyatlar): güncel abonelik fiyatlarını eşitle"
+          branch: otomasyon/fiyat-guncellemesi
+          delete-branch: true
+          title: "📊 Otomatik Abonelik Fiyat Güncellemesi"
+          body-path: /tmp/fiyat-raporu.md
+          labels: fiyat-guncellemesi
