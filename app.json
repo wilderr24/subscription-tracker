@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Abonelik Takip",
+    "name": "Abonelik & Taksit",
     "slug": "abonelik-takip",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "aboneliktakip",
@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.wilderr24.aboneliktakip",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
