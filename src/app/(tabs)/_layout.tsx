@@ -1,13 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Easing } from "react-native";
 import type {
   BottomTabSceneInterpolationProps,
   TransitionSpec,
 } from "expo-router/build/react-navigation/bottom-tabs/types";
-import { R } from "../../lib/tema";
+import { Easing } from "react-native";
+import { useDil } from "../../lib/dil";
+import { useTema } from "../../lib/tema";
 
-// Sabit referans: Her render'da yeniden oluşturulup animasyonu sıfırlamasın diye modül düzeyinde tanımlandı
 const SEKME_GECIS_SPEC: TransitionSpec = {
   animation: "timing",
   config: {
@@ -36,6 +36,10 @@ function sekmeStilInterpolator({ current }: BottomTabSceneInterpolationProps) {
 }
 
 export default function TabsLayout() {
+  const { R } = useTema();
+  const { dil } = useDil();
+  const en = dil === "en";
+
   return (
     <Tabs
       detachInactiveScreens={false}
@@ -63,7 +67,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Ana Sayfa",
+          title: en ? "Home" : "Ana Sayfa",
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               name={focused ? "grid" : "grid-outline"}
@@ -76,7 +80,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="taksitler"
         options={{
-          title: "Taksitler",
+          title: en ? "Installments" : "Taksitler",
           tabBarActiveTintColor: R.taksit,
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
@@ -90,8 +94,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="harcamalar"
         options={{
-          title: "Giderler",
-          sceneStyle: { backgroundColor: "#EAF3FC" },
+          title: en ? "Expenses" : "Giderler",
+          sceneStyle: { backgroundColor: R.giderBg },
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               name={focused ? "pie-chart" : "pie-chart-outline"}
@@ -104,7 +108,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="guncel"
         options={{
-          title: "Güncel",
+          title: en ? "Catalog" : "Güncel",
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               name={focused ? "pricetags" : "pricetags-outline"}
@@ -117,7 +121,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="ayarlar"
         options={{
-          title: "Ayarlar",
+          title: en ? "Settings" : "Ayarlar",
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               name={focused ? "settings" : "settings-outline"}

@@ -1,9 +1,64 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { AYLAR_KISA, OdemePeriyodu } from "../lib/store";
-import { R, golge } from "../lib/tema";
+import { useMemo } from "react";
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  ViewStyle,
+} from "react-native";
+import { AYLAR_KISA_AD, DilKodu, useDil } from "../lib/dil";
+import { PARA_BIRIMLERI, ParaBirimi } from "../lib/kur";
+import { OdemePeriyodu } from "../lib/store";
+import { RenkPaleti, useTema } from "../lib/tema";
 
 const HIZLI_SURELER = ["3", "6", "12", "24"];
+const HIZLI_DENEME_GUNLERI = ["7", "14", "30", "60", "90"];
+
+export function ParaBirimiSecici({
+  deger,
+  onDegistir,
+  vurguRenk,
+}: {
+  deger: ParaBirimi;
+  onDegistir: (yeni: ParaBirimi) => void;
+  vurguRenk?: string;
+}) {
+  const { R, golge, koyuMu } = useTema();
+  const { dil } = useDil();
+  const en = dil === "en";
+  const s = useMemo(() => stilleriOlustur(R, golge, koyuMu), [R, golge, koyuMu]);
+  const aktifRenk = vurguRenk ?? R.ana;
+
+  return (
+    <View>
+      <Text style={s.etiket}>{en ? "Currency" : "Para birimi"}</Text>
+      <View style={s.segmentKap}>
+        {PARA_BIRIMLERI.map((b) => {
+          const aktif = deger === b.kod;
+          return (
+            <Pressable
+              key={b.kod}
+              onPress={() => onDegistir(b.kod)}
+              style={[
+                s.segmentButon,
+                { paddingVertical: 10, gap: 4 },
+                aktif && { backgroundColor: aktifRenk },
+              ]}
+            >
+              <Text style={[s.segmentYazi, aktif && s.segmentYaziAktif]}>
+                {b.sembol} {b.kod}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
 export function PeriyotSecici({
   deger,
@@ -12,9 +67,14 @@ export function PeriyotSecici({
   deger: OdemePeriyodu;
   onDegistir: (yeni: OdemePeriyodu) => void;
 }) {
+  const { R, golge, koyuMu } = useTema();
+  const { dil } = useDil();
+  const en = dil === "en";
+  const s = useMemo(() => stilleriOlustur(R, golge, koyuMu), [R, golge, koyuMu]);
+
   return (
     <View>
-      <Text style={s.etiket}>Ödeme periyodu</Text>
+      <Text style={s.etiket}>{en ? "Billing cycle" : "Ödeme periyodu"}</Text>
       <View style={s.segmentKap}>
         <Pressable
           onPress={() => onDegistir("aylik")}
@@ -25,7 +85,9 @@ export function PeriyotSecici({
             size={17}
             color={deger === "aylik" ? "#fff" : R.yazi}
           />
-          <Text style={[s.segmentYazi, deger === "aylik" && s.segmentYaziAktif]}>Aylık</Text>
+          <Text style={[s.segmentYazi, deger === "aylik" && s.segmentYaziAktif]}>
+            {en ? "Monthly" : "Aylık"}
+          </Text>
         </Pressable>
         <Pressable
           onPress={() => onDegistir("yillik")}
@@ -36,8 +98,110 @@ export function PeriyotSecici({
             size={17}
             color={deger === "yillik" ? "#fff" : R.yazi}
           />
-          <Text style={[s.segmentYazi, deger === "yillik" && s.segmentYaziAktif]}>Yıllık</Text>
+          <Text style={[s.segmentYazi, deger === "yillik" && s.segmentYaziAktif]}>
+            {en ? "Yearly" : "Yıllık"}
+          </Text>
         </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export function DenemeSuresiAlani({
+  acik,
+  onAcikDegistir,
+  kalanGun,
+  onKalanGunDegistir,
+}: {
+  acik: boolean;
+  onAcikDegistir: (yeni: boolean) => void;
+  kalanGun: string;
+  onKalanGunDegistir: (v: string) => void;
+}) {
+  const { R, golge, koyuMu } = useTema();
+  const { dil, yerelKod } = useDil();
+  const en = dil === "en";
+  const s = useMemo(() => stilleriOlustur(R, golge, koyuMu), [R, golge, koyuMu]);
+
+  const gunSayisi = parseInt(kalanGun.trim(), 10);
+  const gecerliGun = Number.isInteger(gunSayisi) && gunSayisi >= 1 && gunSayisi <= 365;
+  const bitisTarihiMetni = useMemo(() => {
+    if (!acik || !gecerliGun) return "";
+    const t = new Date();
+    t.setDate(t.getDate() + gunSayisi);
+    return t.toLocaleDateString(yerelKod, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  }, [acik, gecerliGun, gunSayisi, yerelKod]);
+
+  return (
+    <View style={{ marginTop: 18 }}>
+      <View style={s.denemeKart}>
+        <View style={s.denemeUst}>
+          <View style={s.denemeIkonKutu}>
+            <Ionicons name="gift-outline" size={20} color={R.turuncu} />
+          </View>
+          <View style={{ flex: 1, marginLeft: 10, paddingRight: 8 }}>
+            <Text style={s.denemeBaslik}>
+              {en ? "Free trial active" : "Ücretsiz deneme süresindeyim"}
+            </Text>
+            <Text style={s.denemeAlt}>
+              {en
+                ? "Warns you before the first charge happens"
+                : "İlk ücret çekilmeden önce iptal uyarısı gönderir"}
+            </Text>
+          </View>
+          <Switch
+            value={acik}
+            onValueChange={onAcikDegistir}
+            trackColor={{ true: R.turuncu, false: koyuMu ? "#334155" : "#D5D7E0" }}
+            thumbColor="#fff"
+          />
+        </View>
+
+        {acik && (
+          <View style={s.denemeAltAlan}>
+            <View style={s.sureChipler}>
+              {HIZLI_DENEME_GUNLERI.map((g) => {
+                const secili = kalanGun.trim() === g;
+                return (
+                  <Pressable
+                    key={g}
+                    onPress={() => onKalanGunDegistir(g)}
+                    style={[s.denemeChip, secili && s.denemeChipAktif]}
+                  >
+                    <Text style={[s.denemeChipYazi, secili && { color: "#fff" }]}>
+                      {en ? `${g}d` : `${g}g`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <TextInput
+              style={s.denemeInput}
+              placeholder={
+                en ? "Trial days left (e.g. 7 or 30)" : "Denemenin bitmesine kaç gün var? (örn. 7)"
+              }
+              placeholderTextColor={R.soluk}
+              keyboardType="number-pad"
+              value={kalanGun}
+              onChangeText={onKalanGunDegistir}
+              maxLength={3}
+            />
+            {bitisTarihiMetni !== "" && (
+              <View style={s.denemeBilgiSerit}>
+                <Ionicons name="alarm-outline" size={15} color={R.turuncu} />
+                <Text style={s.denemeBilgiYazi}>
+                  {en
+                    ? `First billing date: ${bitisTarihiMetni}`
+                    : `İlk çekim / bitiş tarihi: ${bitisTarihiMetni}`}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -56,13 +220,19 @@ export function OdemeTarihiAlanlari({
   odemeAyi: number;
   onOdemeAyiDegistir: (ay: number) => void;
 }) {
+  const { R, golge, koyuMu } = useTema();
+  const { dil } = useDil();
+  const en = dil === "en";
+  const s = useMemo(() => stilleriOlustur(R, golge, koyuMu), [R, golge, koyuMu]);
+  const kisaAylar = AYLAR_KISA_AD[dil];
+
   return (
     <View>
       {periyot === "yillik" ? (
         <>
-          <Text style={s.etiket}>Hangi ayda yenileniyor?</Text>
+          <Text style={s.etiket}>{en ? "Renewal month" : "Hangi ayda yenileniyor?"}</Text>
           <View style={s.ayIzgara}>
-            {AYLAR_KISA.map((ayAd, idx) => {
+            {kisaAylar.map((ayAd, idx) => {
               const aktif = odemeAyi === idx;
               return (
                 <Pressable
@@ -75,10 +245,10 @@ export function OdemeTarihiAlanlari({
               );
             })}
           </View>
-          <Text style={s.etiket}>Ayın kaçıncı günü ödeniyor?</Text>
+          <Text style={s.etiket}>{en ? "Day of the month" : "Ayın kaçıncı günü ödeniyor?"}</Text>
           <TextInput
             style={s.input}
-            placeholder="Ödeme günü (1-31)"
+            placeholder={en ? "Billing day (1-31)" : "Ödeme günü (1-31)"}
             placeholderTextColor={R.soluk}
             keyboardType="number-pad"
             value={gun}
@@ -88,10 +258,12 @@ export function OdemeTarihiAlanlari({
         </>
       ) : (
         <>
-          <Text style={s.etiket}>Her ayın kaçında ödeniyor?</Text>
+          <Text style={s.etiket}>
+            {en ? "Which day of the month?" : "Her ayın kaçında ödeniyor?"}
+          </Text>
           <TextInput
             style={s.input}
-            placeholder="Ödeme günü (1-31)"
+            placeholder={en ? "Billing day (1-31)" : "Ödeme günü (1-31)"}
             placeholderTextColor={R.soluk}
             keyboardType="number-pad"
             value={gun}
@@ -115,9 +287,14 @@ export function SureAlanlari({
   kalanAy: string;
   onKalanAyDegistir: (v: string) => void;
 }) {
+  const { R, golge, koyuMu } = useTema();
+  const { dil } = useDil();
+  const en = dil === "en";
+  const s = useMemo(() => stilleriOlustur(R, golge, koyuMu), [R, golge, koyuMu]);
+
   return (
     <View>
-      <Text style={s.etiket}>Abonelik süresi</Text>
+      <Text style={s.etiket}>{en ? "Subscription duration" : "Abonelik süresi"}</Text>
       <View style={s.segmentKap}>
         <Pressable
           onPress={() => onSuresizDegistir(true)}
@@ -128,7 +305,9 @@ export function SureAlanlari({
             size={18}
             color={suresiz ? "#fff" : R.yazi}
           />
-          <Text style={[s.segmentYazi, suresiz && s.segmentYaziAktif]}>Süresiz</Text>
+          <Text style={[s.segmentYazi, suresiz && s.segmentYaziAktif]}>
+            {en ? "Unlimited" : "Süresiz"}
+          </Text>
         </Pressable>
         <Pressable
           onPress={() => onSuresizDegistir(false)}
@@ -139,12 +318,18 @@ export function SureAlanlari({
             size={16}
             color={!suresiz ? "#fff" : R.yazi}
           />
-          <Text style={[s.segmentYazi, !suresiz && s.segmentYaziAktif]}>Belirli süreli</Text>
+          <Text style={[s.segmentYazi, !suresiz && s.segmentYaziAktif]}>
+            {en ? "Fixed term" : "Belirli süreli"}
+          </Text>
         </Pressable>
       </View>
 
       {suresiz ? (
-        <Text style={s.ipucu}>İptal edene kadar her dönem otomatik devam eder.</Text>
+        <Text style={s.ipucu}>
+          {en
+            ? "Automatically renews each period until canceled."
+            : "İptal edene kadar her dönem otomatik devam eder."}
+        </Text>
       ) : (
         <View style={{ marginTop: 12 }}>
           <View style={s.sureChipler}>
@@ -156,14 +341,16 @@ export function SureAlanlari({
                   onPress={() => onKalanAyDegistir(deger)}
                   style={[s.sureChip, aktif && s.sureChipAktif]}
                 >
-                  <Text style={[s.sureChipYazi, aktif && s.sureChipYaziAktif]}>{deger} ay</Text>
+                  <Text style={[s.sureChipYazi, aktif && s.sureChipYaziAktif]}>
+                    {en ? `${deger} mo` : `${deger} ay`}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
           <TextInput
             style={s.input}
-            placeholder="Kalan ay sayısı (örn. 12)"
+            placeholder={en ? "Remaining months (e.g. 12)" : "Kalan ay sayısı (örn. 12)"}
             placeholderTextColor={R.soluk}
             keyboardType="number-pad"
             value={kalanAy}
@@ -176,77 +363,168 @@ export function SureAlanlari({
   );
 }
 
-export function odemeVeSureDogrula(gunStr: string, suresiz: boolean, kalanAyStr: string) {
+export function odemeVeSureDogrula(
+  gunStr: string,
+  suresiz: boolean,
+  kalanAyStr: string,
+  dil: DilKodu = "tr",
+  denemeAcik: boolean = false,
+  denemeGunStr: string = "7",
+) {
+  const en = dil === "en";
+  let denemeBitisTarihi: number | undefined;
+
+  if (denemeAcik) {
+    const dGun = parseInt(denemeGunStr.trim(), 10);
+    if (!Number.isInteger(dGun) || dGun < 1 || dGun > 365) {
+      Alert.alert(
+        en ? "Invalid trial days" : "Geçersiz deneme süresi",
+        en
+          ? "Enter free trial days between 1 and 365."
+          : "Ücretsiz deneme gün sayısını 1 ile 365 arasında gir.",
+      );
+      return null;
+    }
+    const bitis = new Date();
+    bitis.setHours(0, 0, 0, 0);
+    bitis.setDate(bitis.getDate() + dGun);
+    denemeBitisTarihi = bitis.getTime();
+  }
+
   const gun = parseInt(gunStr, 10);
   if (!Number.isInteger(gun) || gun < 1 || gun > 31) {
-    Alert.alert("Geçersiz gün", "Ödeme gününü 1 ile 31 arasında bir sayı olarak gir.");
+    Alert.alert(
+      en ? "Invalid day" : "Geçersiz gün",
+      en
+        ? "Enter a billing day between 1 and 31."
+        : "Ödeme gününü 1 ile 31 arasında bir sayı olarak gir.",
+    );
     return null;
   }
   if (!suresiz) {
     const kalanAy = Number(kalanAyStr.trim());
     if (!Number.isInteger(kalanAy) || kalanAy < 1 || kalanAy > 999) {
-      Alert.alert("Geçersiz süre", "Kalan ay sayısını 1 ile 999 arasında tam sayı olarak gir.");
+      Alert.alert(
+        en ? "Invalid duration" : "Geçersiz süre",
+        en
+          ? "Enter remaining months as a whole number between 1 and 999."
+          : "Kalan ay sayısını 1 ile 999 arasında tam sayı olarak gir.",
+      );
       return null;
     }
-    return { gun, kalanAy };
+    return { gun, kalanAy, denemeBitisTarihi };
   }
-  return { gun, kalanAy: undefined };
+  return { gun, kalanAy: undefined, denemeBitisTarihi };
 }
 
-const s = StyleSheet.create({
-  etiket: { color: R.yazi, fontWeight: "700", fontSize: 16, marginTop: 18, marginBottom: 10 },
-  segmentKap: {
-    flexDirection: "row",
-    backgroundColor: R.kart,
-    borderRadius: 16,
-    padding: 5,
-    gap: 6,
-    ...golge,
-  },
-  segmentButon: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  segmentAktif: { backgroundColor: R.ana },
-  segmentYazi: { color: R.yazi, fontWeight: "700", fontSize: 14 },
-  segmentYaziAktif: { color: "#fff" },
-  ayIzgara: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  ayChip: {
-    width: "23%",
-    flexGrow: 1,
-    backgroundColor: R.kart,
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: "center",
-    ...golge,
-  },
-  ayChipAktif: { backgroundColor: R.ana },
-  ayChipYazi: { color: R.yazi, fontWeight: "700", fontSize: 13 },
-  ayChipYaziAktif: { color: "#fff" },
-  input: {
-    backgroundColor: R.kart,
-    color: R.yazi,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 4,
-    ...golge,
-  },
-  ipucu: { color: R.soluk, fontSize: 12, marginTop: 8 },
-  sureChipler: { flexDirection: "row", gap: 8, marginBottom: 10 },
-  sureChip: {
-    flex: 1,
-    backgroundColor: R.kart,
-    borderRadius: 12,
-    paddingVertical: 9,
-    alignItems: "center",
-    ...golge,
-  },
-  sureChipAktif: { backgroundColor: R.ana },
-  sureChipYazi: { color: R.yazi, fontWeight: "700", fontSize: 13 },
-  sureChipYaziAktif: { color: "#fff" },
-});
+function stilleriOlustur(R: RenkPaleti, golge: ViewStyle, koyuMu: boolean) {
+  const kartSinir = koyuMu ? { borderWidth: 1, borderColor: R.cizgi } : {};
+  return StyleSheet.create({
+    etiket: { color: R.yazi, fontWeight: "700", fontSize: 16, marginTop: 18, marginBottom: 10 },
+    segmentKap: {
+      flexDirection: "row",
+      backgroundColor: R.kart,
+      borderRadius: 16,
+      padding: 5,
+      gap: 6,
+      ...kartSinir,
+      ...golge,
+    },
+    segmentButon: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    segmentAktif: { backgroundColor: R.ana },
+    segmentYazi: { color: R.yazi, fontWeight: "700", fontSize: 14 },
+    segmentYaziAktif: { color: "#fff" },
+    denemeKart: {
+      backgroundColor: R.kart,
+      borderRadius: 18,
+      padding: 14,
+      ...kartSinir,
+      ...golge,
+    },
+    denemeUst: { flexDirection: "row", alignItems: "center" },
+    denemeIkonKutu: {
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      backgroundColor: R.turuncuAcik,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    denemeBaslik: { color: R.yazi, fontWeight: "800", fontSize: 14 },
+    denemeAlt: { color: R.soluk, fontSize: 12, marginTop: 2 },
+    denemeAltAlan: {
+      marginTop: 12,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: R.cizgi,
+    },
+    denemeChip: {
+      flex: 1,
+      backgroundColor: R.girdi,
+      borderRadius: 11,
+      paddingVertical: 8,
+      alignItems: "center",
+    },
+    denemeChipAktif: { backgroundColor: R.turuncu },
+    denemeChipYazi: { color: R.yazi, fontWeight: "700", fontSize: 12 },
+    denemeInput: {
+      backgroundColor: R.girdi,
+      color: R.yazi,
+      borderRadius: 12,
+      padding: 12,
+      fontWeight: "600",
+    },
+    denemeBilgiSerit: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginTop: 8,
+    },
+    denemeBilgiYazi: { color: R.turuncu, fontSize: 12, fontWeight: "700" },
+    ayIzgara: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    ayChip: {
+      width: "23%",
+      flexGrow: 1,
+      backgroundColor: R.kart,
+      borderRadius: 12,
+      paddingVertical: 10,
+      alignItems: "center",
+      ...kartSinir,
+      ...golge,
+    },
+    ayChipAktif: { backgroundColor: R.ana, borderColor: R.ana },
+    ayChipYazi: { color: R.yazi, fontWeight: "700", fontSize: 13 },
+    ayChipYaziAktif: { color: "#fff" },
+    input: {
+      backgroundColor: R.kart,
+      color: R.yazi,
+      borderRadius: 14,
+      padding: 14,
+      marginBottom: 4,
+      ...kartSinir,
+      ...golge,
+    },
+    ipucu: { color: R.soluk, fontSize: 12, marginTop: 8 },
+    sureChipler: { flexDirection: "row", gap: 8, marginBottom: 10 },
+    sureChip: {
+      flex: 1,
+      backgroundColor: R.kart,
+      borderRadius: 12,
+      paddingVertical: 9,
+      alignItems: "center",
+      ...kartSinir,
+      ...golge,
+    },
+    sureChipAktif: { backgroundColor: R.ana, borderColor: R.ana },
+    sureChipYazi: { color: R.yazi, fontWeight: "700", fontSize: 13 },
+    sureChipYaziAktif: { color: "#fff" },
+  });
+}

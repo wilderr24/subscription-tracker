@@ -1,6 +1,7 @@
 import { AntDesign, FontAwesome5, Fontisto, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import { Image, Text, View } from "react-native";
+import { useTema } from "../lib/tema";
 
 type MarkaIkonu =
   | { set: "material"; name: ComponentProps<typeof MaterialCommunityIcons>["name"] }
@@ -54,14 +55,35 @@ function adAnahtari(ad: string) {
 export default function Logo({
   ad, renk, gorsel, boyut = 48,
 }: { ad: string; renk: string; gorsel?: string; boyut?: number }) {
+  const { koyuMu } = useTema();
   const radius = boyut * 0.3;
+  const kenarStil = koyuMu
+    ? { borderWidth: 1, borderColor: "rgba(255,255,255,0.14)" }
+    : undefined;
   if (gorsel) {
-    return <Image source={{ uri: gorsel }} style={{ width: boyut, height: boyut, borderRadius: radius }} />;
+    return (
+      <Image
+        source={{ uri: gorsel }}
+        style={[{ width: boyut, height: boyut, borderRadius: radius }, kenarStil]}
+      />
+    );
   }
   const markaIkonu = markaIkonlari[adAnahtari(ad)];
   if (markaIkonu) {
     return (
-      <View style={{ width: boyut, height: boyut, borderRadius: radius, backgroundColor: renk, alignItems: "center", justifyContent: "center" }}>
+      <View
+        style={[
+          {
+            width: boyut,
+            height: boyut,
+            borderRadius: radius,
+            backgroundColor: renk,
+            alignItems: "center",
+            justifyContent: "center",
+          },
+          kenarStil,
+        ]}
+      >
         {markaIkonu.set === "material" ? (
           <MaterialCommunityIcons name={markaIkonu.name} size={boyut * 0.58} color="#fff" />
         ) : markaIkonu.set === "ant" ? (
@@ -75,7 +97,19 @@ export default function Logo({
     );
   }
   return (
-    <View style={{ width: boyut, height: boyut, borderRadius: radius, backgroundColor: renk, alignItems: "center", justifyContent: "center" }}>
+    <View
+      style={[
+        {
+          width: boyut,
+          height: boyut,
+          borderRadius: radius,
+          backgroundColor: renk,
+          alignItems: "center",
+          justifyContent: "center",
+        },
+        kenarStil,
+      ]}
+    >
       <Text style={{ color: "#fff", fontWeight: "800", fontSize: boyut * 0.45 }}>
         {ad.charAt(0).toUpperCase()}
       </Text>

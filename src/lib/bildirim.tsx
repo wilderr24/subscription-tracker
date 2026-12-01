@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { Platform } from "react-native";
+import { DilKodu, kartAdiCevir, planAdiCevir, useDil } from "./dil";
 import { abonelikBuAyda, para, taksitBuAyda, taksitDurumu, useSubs } from "./store";
 
 export type BildirimAyarlari = {
@@ -98,7 +99,12 @@ async function izinVarMi(iste: boolean) {
   return sonuc.granted;
 }
 
-function gunEtiketi(gunOnce: number) {
+function gunEtiketi(gunOnce: number, dil: DilKodu) {
+  if (dil === "en") {
+    if (gunOnce === 0) return "today";
+    if (gunOnce === 1) return "tomorrow";
+    return `in ${gunOnce} days`;
+  }
   if (gunOnce === 0) return "bugün";
   if (gunOnce === 1) return "yarın";
   return `${gunOnce} gün sonra`;
@@ -106,6 +112,7 @@ function gunEtiketi(gunOnce: number) {
 
 export function BildirimProvider({ children }: { children: ReactNode }) {
   const { tumKayitlar, tumTaksitler } = useSubs();
+  const { dil } = useDil();
   const [ayarlar, setAyarlar] = useState<BildirimAyarlari>(VARSAYILAN_AYARLAR);
   const [ayarlarYuklendi, setAyarlarYuklendi] = useState(false);
 
@@ -135,6 +142,35 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
 
         for (const abonelik of tumKayitlar) {
           if (abonelik.silinmeTarihi) continue;
+
+          // Ücretsiz deneme bitişi için özel iptal/çekim uyarıları (2 gün ve 1 gün önce + bitiş günü)
+          if (abonelik.denemeBitisTarihi && Number.isFinite(abonelik.denemeBitisTarihi)) {
+            const bitis = new Date(abonelik.denemeBitisTarihi);
+            const uyariGunleri = Array.from(new Set([2, 1, 0, ayarlar.gunOnce]));
+            for (const gOnce of uyariGunleri) {
+              const uyariZamani = new Date(
+                bitis.getFullYear(),
+                bitis.getMonth(),
+                bitis.getDate() - gOnce,
+                ayarlar.saat,
+                ayarlar.dakika,
+                0,
+              );
+              if (uyariZamani.getTime() <= simdi.getTime()) continue;
+              adaylar.push({
+                tarih: uyariZamani,
+                baslik:
+                  dil === "en"
+                    ? `⏳ ${abonelik.ad} free trial ends ${gunEtiketi(gOnce, dil)}`
+                    : `⏳ ${abonelik.ad} denemesi ${gunEtiketi(gOnce, dil)} bitiyor`,
+                govde:
+                  dil === "en"
+                    ? `Cancel before renewal if you don't want to be charged ${para(abonelik.tutar, abonelik.birim)}.`
+                    : `Devam etmeyeceksen ${para(abonelik.tutar, abonelik.birim)} çekilmeden iptal etmeyi unutma.`,
+              });
+            }
+          }
+
           const yillikOdemeAyi =
             abonelik.odemeAyi ?? new Date(abonelik.baslangicTarihi).getMonth();
           for (let k = 0; k <= KAC_AY_ILERI; k++) {
@@ -151,6 +187,13 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
               ayBasi.getMonth(),
               Math.min(abonelik.odemeGunu, aydakiGunSayisi),
             );
+            // Ücretsiz deneme süresi bitmeden önceki normal aylık ödeme tarihlerini atla
+            if (
+              abonelik.denemeBitisTarihi &&
+              odeme.getTime() <= abonelik.denemeBitisTarihi
+            ) {
+              continue;
+            }
             const bildirimZamani = new Date(
               odeme.getFullYear(),
               odeme.getMonth(),
@@ -160,11 +203,21 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
               0,
             );
             if (bildirimZamani.getTime() <= simdi.getTime()) continue;
-            const periyotEtiketi = abonelik.periyot === "yillik" ? "Yıllık" : "Aylık";
+            const periyotEtiketi =
+              dil === "en"
+                ? abonelik.periyot === "yillik"
+                  ? "Yearly"
+                  : "Monthly"
+                : abonelik.periyot === "yillik"
+                  ? "Yıllık"
+                  : "Aylık";
             adaylar.push({
               tarih: bildirimZamani,
-              baslik: `${abonelik.ad} ödemesi ${gunEtiketi(ayarlar.gunOnce)}`,
-              govde: `${para(abonelik.tutar)} (${periyotEtiketi}) · ${abonelik.plan}`,
+              baslik:
+                dil === "en"
+                  ? `${abonelik.ad} payment ${gunEtiketi(ayarlar.gunOnce, dil)}`
+                  : `${abonelik.ad} ödemesi ${gunEtiketi(ayarlar.gunOnce, dil)}`,
+              govde: `${para(abonelik.tutar, abonelik.birim)} (${periyotEtiketi}) · ${planAdiCevir(abonelik.plan, dil)}`,
             });
           }
         }
@@ -196,8 +249,14 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
             const durum = taksitDurumu(taksit, ayBasi);
             adaylar.push({
               tarih: bildirimZamani,
-              baslik: `${taksit.ad} taksiti ${gunEtiketi(ayarlar.gunOnce)}`,
-              govde: `${para(taksit.aylikTutar)} · ${durum.kacinci}/${durum.toplam}. taksit · ${taksit.kartAdi}`,
+              baslik:
+                dil === "en"
+                  ? `${taksit.ad} installment ${gunEtiketi(ayarlar.gunOnce, dil)}`
+                  : `${taksit.ad} taksiti ${gunEtiketi(ayarlar.gunOnce, dil)}`,
+              govde:
+                dil === "en"
+                  ? `${para(taksit.aylikTutar, taksit.birim)} · ${durum.kacinci}/${durum.toplam} installment · ${kartAdiCevir(taksit.kartAdi, dil)}`
+                  : `${para(taksit.aylikTutar, taksit.birim)} · ${durum.kacinci}/${durum.toplam}. taksit · ${taksit.kartAdi}`,
             });
           }
         }
@@ -223,7 +282,7 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
     return () => {
       iptal = true;
     };
-  }, [tumKayitlar, tumTaksitler, ayarlar, ayarlarYuklendi]);
+  }, [tumKayitlar, tumTaksitler, ayarlar, ayarlarYuklendi, dil]);
 
   const ayarlariDegistir = async (yeni: Partial<BildirimAyarlari>) => {
     const birlesik = ayarlariTemizle({ ...ayarlar, ...yeni });
@@ -237,10 +296,14 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
 
   const testGonder = async () => {
     if (!(await izinVarMi(true))) return false;
+    const saatStr = saatFormatla(ayarlar.saat, ayarlar.dakika);
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: "Test bildirimi",
-        body: `Hatırlatıcılar ${saatFormatla(ayarlar.saat, ayarlar.dakika)} saati için aktif 🎉`,
+        title: dil === "en" ? "Test notification" : "Test bildirimi",
+        body:
+          dil === "en"
+            ? `Reminders are active for ${saatStr} 🎉`
+            : `Hatırlatıcılar ${saatStr} saati için aktif 🎉`,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,

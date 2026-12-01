@@ -1,5 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import { DilKodu } from "./dil";
+import {
+  gecerliBirimMi,
+  KurTablosu,
+  ParaBirimi,
+  paraFormatla,
+  tutarCevir,
+  VARSAYILAN_KURLAR,
+} from "./kur";
 
 export type OdemePeriyodu = "aylik" | "yillik";
 
@@ -8,10 +17,12 @@ export type Abonelik = {
   ad: string;
   plan: string;
   tutar: number;
+  birim: ParaBirimi;
   periyot: OdemePeriyodu;
   suresiz: boolean;
   kalanAy: number;
   baslangicTarihi: number;
+  denemeBitisTarihi?: number;
   silinmeTarihi?: number;
   renk: string;
   kategori: string;
@@ -24,9 +35,11 @@ export type YeniAbonelik = {
   ad: string;
   plan: string;
   tutar: number;
+  birim?: ParaBirimi;
   periyot: OdemePeriyodu;
   suresiz: boolean;
   kalanAy?: number;
+  denemeBitisTarihi?: number;
   renk: string;
   kategori: string;
   odemeGunu: number;
@@ -41,6 +54,7 @@ export type Taksit = {
   ad: string;
   kartAdi: string;
   aylikTutar: number;
+  birim: ParaBirimi;
   toplamTaksit: number;
   baslangicTarihi: number;
   silinmeTarihi?: number;
@@ -53,6 +67,7 @@ export type YeniTaksit = {
   ad: string;
   kartAdi: string;
   aylikTutar: number;
+  birim?: ParaBirimi;
   toplamTaksit: number;
   odenenTaksit?: number;
   renk: string;
@@ -66,6 +81,9 @@ export type TaksitKategoriBilgisi = {
   acik: string;
   kenar: string;
   koyu: string;
+  koyuModAcik: string;
+  koyuModKenar: string;
+  koyuModYazi: string;
   ikon:
     | "hardware-chip-outline"
     | "bag-handle-outline"
@@ -84,6 +102,9 @@ export const TAKSIT_KATEGORILERI: TaksitKategoriBilgisi[] = [
     acik: "#E6F7F5",
     kenar: "#99E6DC",
     koyu: "#0F4C47",
+    koyuModAcik: "#0E2E2D",
+    koyuModKenar: "#1D5E59",
+    koyuModYazi: "#99F6E4",
     ikon: "hardware-chip-outline",
   },
   {
@@ -92,6 +113,9 @@ export const TAKSIT_KATEGORILERI: TaksitKategoriBilgisi[] = [
     acik: "#EBF2FF",
     kenar: "#BFDBFE",
     koyu: "#1E3A8A",
+    koyuModAcik: "#122447",
+    koyuModKenar: "#254C94",
+    koyuModYazi: "#BFDBFE",
     ikon: "bag-handle-outline",
   },
   {
@@ -100,6 +124,9 @@ export const TAKSIT_KATEGORILERI: TaksitKategoriBilgisi[] = [
     acik: "#FEF3C7",
     kenar: "#FCD34D",
     koyu: "#78350F",
+    koyuModAcik: "#33210B",
+    koyuModKenar: "#784A12",
+    koyuModYazi: "#FDE68A",
     ikon: "home-outline",
   },
   {
@@ -108,6 +135,9 @@ export const TAKSIT_KATEGORILERI: TaksitKategoriBilgisi[] = [
     acik: "#FCE7F3",
     kenar: "#F9A8D4",
     koyu: "#831843",
+    koyuModAcik: "#361329",
+    koyuModKenar: "#7B2453",
+    koyuModYazi: "#FBCFE8",
     ikon: "shirt-outline",
   },
   {
@@ -116,6 +146,9 @@ export const TAKSIT_KATEGORILERI: TaksitKategoriBilgisi[] = [
     acik: "#F0EBFE",
     kenar: "#C4B5FD",
     koyu: "#4C1D95",
+    koyuModAcik: "#25164A",
+    koyuModKenar: "#52329C",
+    koyuModYazi: "#DDD6FE",
     ikon: "school-outline",
   },
   {
@@ -124,6 +157,9 @@ export const TAKSIT_KATEGORILERI: TaksitKategoriBilgisi[] = [
     acik: "#E0F2FE",
     kenar: "#7DD3FC",
     koyu: "#0C4A6E",
+    koyuModAcik: "#0D2840",
+    koyuModKenar: "#1B5685",
+    koyuModYazi: "#BAE6FD",
     ikon: "airplane-outline",
   },
   {
@@ -132,6 +168,9 @@ export const TAKSIT_KATEGORILERI: TaksitKategoriBilgisi[] = [
     acik: "#D1FAE5",
     kenar: "#6EE7B7",
     koyu: "#064E3B",
+    koyuModAcik: "#0C2D23",
+    koyuModKenar: "#17634B",
+    koyuModYazi: "#A7F3D0",
     ikon: "medkit-outline",
   },
   {
@@ -140,12 +179,25 @@ export const TAKSIT_KATEGORILERI: TaksitKategoriBilgisi[] = [
     acik: "#F1F5F9",
     kenar: "#CBD5E1",
     koyu: "#1E293B",
+    koyuModAcik: "#1E2538",
+    koyuModKenar: "#384463",
+    koyuModYazi: "#CBD5E1",
     ikon: "card-outline",
   },
 ];
 
-export function taksitKategoriTemasi(kategoriAdi: string): TaksitKategoriBilgisi {
-  return TAKSIT_KATEGORILERI.find((k) => k.ad === kategoriAdi) ?? TAKSIT_KATEGORILERI[0];
+export function taksitKategoriTemasi(
+  kategoriAdi: string,
+  koyuMu: boolean = false,
+): TaksitKategoriBilgisi {
+  const baz = TAKSIT_KATEGORILERI.find((k) => k.ad === kategoriAdi) ?? TAKSIT_KATEGORILERI[0];
+  if (!koyuMu) return baz;
+  return {
+    ...baz,
+    acik: baz.koyuModAcik,
+    kenar: baz.koyuModKenar,
+    koyu: baz.koyuModYazi,
+  };
 }
 
 export const HAZIR_KARTLAR = [
@@ -197,6 +249,7 @@ type Baglam = {
   profilAdi: string;
   profilYuklendi: boolean;
   karsilamaTamam: boolean;
+  butceLimiti: number | null;
   ekle: (a: YeniAbonelik) => void;
   guncelle: (id: string, yama: AbonelikGuncelleme) => void;
   sil: (id: string) => void;
@@ -206,6 +259,7 @@ type Baglam = {
   taksitSil: (id: string) => void;
   taksitKaliciSil: (id: string) => void;
   profilAdiKaydet: (ad: string) => Promise<void>;
+  butceLimitiKaydet: (limit: number | null) => Promise<void>;
 };
 
 const Ctx = createContext<Baglam>({
@@ -216,6 +270,7 @@ const Ctx = createContext<Baglam>({
   profilAdi: "",
   profilYuklendi: false,
   karsilamaTamam: false,
+  butceLimiti: null,
   ekle: () => {},
   guncelle: () => {},
   sil: () => {},
@@ -225,12 +280,14 @@ const Ctx = createContext<Baglam>({
   taksitSil: () => {},
   taksitKaliciSil: () => {},
   profilAdiKaydet: async () => {},
+  butceLimitiKaydet: async () => {},
 });
 
 const ANAHTAR = "abonelikler-v1";
 const TAKSIT_ANAHTAR = "taksitler-v1";
 const PROFIL_ANAHTAR = "kullanici-profili-v1";
 const KARSILAMA_ANAHTAR = "kullanici-karsilama-v1";
+const BUTCE_ANAHTAR = "aylik-butce-limiti-v1";
 
 function normalizeAbonelik(ham: Partial<Abonelik>, varsayilanZaman: number): Abonelik {
   const baslangic = Number.isFinite(ham.baslangicTarihi)
@@ -262,10 +319,14 @@ function normalizeAbonelik(ham: Partial<Abonelik>, varsayilanZaman: number): Abo
     ad: String(ham.ad ?? ""),
     plan: String(ham.plan ?? "Standart"),
     tutar: Number.isFinite(ham.tutar) ? (ham.tutar as number) : 0,
+    birim: gecerliBirimMi(ham.birim) ? ham.birim : "TRY",
     periyot,
     suresiz,
     kalanAy,
     baslangicTarihi: baslangic,
+    denemeBitisTarihi: Number.isFinite(ham.denemeBitisTarihi)
+      ? ham.denemeBitisTarihi
+      : undefined,
     silinmeTarihi: Number.isFinite(ham.silinmeTarihi) ? ham.silinmeTarihi : undefined,
     renk: String(ham.renk ?? "#6C5CE7"),
     kategori: String(ham.kategori ?? "Diğer"),
@@ -295,6 +356,7 @@ function normalizeTaksit(ham: Partial<Taksit>, varsayilanZaman: number): Taksit 
     ad: String(ham.ad ?? ""),
     kartAdi: String(ham.kartAdi ?? "Kredi Kartı"),
     aylikTutar: Number.isFinite(ham.aylikTutar) ? (ham.aylikTutar as number) : 0,
+    birim: gecerliBirimMi(ham.birim) ? ham.birim : "TRY",
     toplamTaksit,
     baslangicTarihi: baslangic,
     silinmeTarihi: Number.isFinite(ham.silinmeTarihi) ? ham.silinmeTarihi : undefined,
@@ -312,6 +374,7 @@ export function SubsProvider({ children }: { children: ReactNode }) {
   const [profilAdi, setProfilAdi] = useState("");
   const [karsilamaTamam, setKarsilamaTamam] = useState(false);
   const [profilYuklendi, setProfilYuklendi] = useState(false);
+  const [butceLimiti, setButceLimiti] = useState<number | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(ANAHTAR)
@@ -343,14 +406,21 @@ export function SubsProvider({ children }: { children: ReactNode }) {
     Promise.all([
       AsyncStorage.getItem(PROFIL_ANAHTAR),
       AsyncStorage.getItem(KARSILAMA_ANAHTAR),
+      AsyncStorage.getItem(BUTCE_ANAHTAR),
     ])
-      .then(([kayitliAd, karsilama]) => {
+      .then(([kayitliAd, karsilama, kayitliButce]) => {
         const temiz = kayitliAd?.trim() ?? "";
         if (temiz) {
           setProfilAdi(temiz);
           setKarsilamaTamam(true);
         } else if (karsilama === "1") {
           setKarsilamaTamam(true);
+        }
+        if (kayitliButce) {
+          const sayi = Number(kayitliButce);
+          if (Number.isFinite(sayi) && sayi > 0) {
+            setButceLimiti(sayi);
+          }
         }
       })
       .catch((error) => console.error("Kullanıcı profili yüklenemedi:", error))
@@ -380,6 +450,17 @@ export function SubsProvider({ children }: { children: ReactNode }) {
     setKarsilamaTamam(true);
   };
 
+  const butceLimitiKaydet = async (limit: number | null) => {
+    if (limit === null || !Number.isFinite(limit) || limit <= 0) {
+      setButceLimiti(null);
+      await AsyncStorage.removeItem(BUTCE_ANAHTAR).catch(() => {});
+      return;
+    }
+    const yuvarlanmis = Math.round(limit * 100) / 100;
+    setButceLimiti(yuvarlanmis);
+    await AsyncStorage.setItem(BUTCE_ANAHTAR, String(yuvarlanmis)).catch(() => {});
+  };
+
   const ekle = (a: YeniAbonelik) => {
     const simdi = Date.now();
     const buAy = new Date(simdi).getMonth();
@@ -388,10 +469,12 @@ export function SubsProvider({ children }: { children: ReactNode }) {
       ad: a.ad.trim(),
       plan: a.plan.trim() || "Standart",
       tutar: a.tutar,
+      birim: a.birim ?? "TRY",
       periyot: a.periyot,
       suresiz: a.suresiz,
       kalanAy: a.suresiz ? 12 : Math.max(1, a.kalanAy ?? 12),
       baslangicTarihi: simdi,
+      denemeBitisTarihi: a.denemeBitisTarihi,
       renk: a.renk,
       kategori: a.kategori,
       odemeGunu: a.odemeGunu,
@@ -418,9 +501,11 @@ export function SubsProvider({ children }: { children: ReactNode }) {
           ad: yama.ad.trim(),
           plan: yama.plan.trim() || "Standart",
           tutar: yama.tutar,
+          birim: yama.birim ?? mevcut.birim ?? "TRY",
           periyot: yama.periyot,
           suresiz: yama.suresiz,
           kalanAy: toplamSure,
+          denemeBitisTarihi: yama.denemeBitisTarihi,
           renk: yama.renk,
           kategori: yama.kategori,
           odemeGunu: yama.odemeGunu,
@@ -453,6 +538,7 @@ export function SubsProvider({ children }: { children: ReactNode }) {
       ad: t.ad.trim(),
       kartAdi: t.kartAdi.trim() || "Kredi Kartı",
       aylikTutar: t.aylikTutar,
+      birim: t.birim ?? "TRY",
       toplamTaksit: Math.max(1, t.toplamTaksit),
       baslangicTarihi: baslangic,
       renk: t.renk,
@@ -477,6 +563,7 @@ export function SubsProvider({ children }: { children: ReactNode }) {
               ad: yama.ad.trim(),
               kartAdi: yama.kartAdi.trim() || "Kredi Kartı",
               aylikTutar: yama.aylikTutar,
+              birim: yama.birim ?? mevcut.birim ?? "TRY",
               toplamTaksit: Math.max(1, yama.toplamTaksit),
               baslangicTarihi: baslangic,
               renk: yama.renk,
@@ -514,6 +601,7 @@ export function SubsProvider({ children }: { children: ReactNode }) {
         profilAdi,
         profilYuklendi,
         karsilamaTamam,
+        butceLimiti,
         ekle,
         guncelle,
         sil,
@@ -523,6 +611,7 @@ export function SubsProvider({ children }: { children: ReactNode }) {
         taksitSil,
         taksitKaliciSil,
         profilAdiKaydet,
+        butceLimitiKaydet,
       }}
     >
       {children}
@@ -532,19 +621,65 @@ export function SubsProvider({ children }: { children: ReactNode }) {
 
 export const useSubs = () => useContext(Ctx);
 
-export function aylikTutar(abonelik: Pick<Abonelik, "tutar" | "periyot">) {
-  return abonelik.periyot === "yillik" ? abonelik.tutar / 12 : abonelik.tutar;
+export function denemeDurumu(
+  abonelik: Pick<Abonelik, "denemeBitisTarihi">,
+  referans: Date = new Date(),
+) {
+  if (!abonelik.denemeBitisTarihi || !Number.isFinite(abonelik.denemeBitisTarihi)) {
+    return { aktif: false, kalanGun: 0, bitisTarihi: null as Date | null };
+  }
+  const bugun = new Date(referans);
+  bugun.setHours(0, 0, 0, 0);
+  const bitis = new Date(abonelik.denemeBitisTarihi);
+  bitis.setHours(0, 0, 0, 0);
+  const farkGun = Math.round((bitis.getTime() - bugun.getTime()) / 86400000);
+  if (farkGun < 0) {
+    return { aktif: false, kalanGun: 0, bitisTarihi: bitis };
+  }
+  return { aktif: true, kalanGun: farkGun, bitisTarihi: bitis };
+}
+
+export function aylikTutar(
+  abonelik: Pick<Abonelik, "tutar" | "periyot" | "denemeBitisTarihi"> & {
+    birim?: ParaBirimi;
+  },
+  hedefAy?: Date,
+  hedefBirim?: ParaBirimi,
+  kurlar: KurTablosu = VARSAYILAN_KURLAR,
+) {
+  if (abonelik.denemeBitisTarihi && Number.isFinite(abonelik.denemeBitisTarihi)) {
+    const bitis = new Date(abonelik.denemeBitisTarihi);
+    const kontrolAyi = hedefAy ?? new Date();
+    // Seçili ayın tamamı ücretsiz deneme bitiş ayından önceyse o ay ödeme çekilmez (0)
+    if (ayIndeksi(kontrolAyi) < ayIndeksi(bitis)) {
+      return 0;
+    }
+  }
+  const hamAylik = abonelik.periyot === "yillik" ? abonelik.tutar / 12 : abonelik.tutar;
+  const kaynakBirim = abonelik.birim ?? "TRY";
+  if (!hedefBirim || kaynakBirim === hedefBirim) return hamAylik;
+  return tutarCevir(hamAylik, kaynakBirim, hedefBirim, kurlar);
 }
 
 export function sonrakiOdemeTarihi(
   abonelik: Pick<Abonelik, "odemeGunu" | "baslangicTarihi"> & {
     periyot?: OdemePeriyodu;
     odemeAyi?: number;
+    denemeBitisTarihi?: number;
   },
   bugunRef: Date = new Date(),
 ) {
   const bugun = new Date(bugunRef);
   bugun.setHours(0, 0, 0, 0);
+
+  if (abonelik.denemeBitisTarihi && Number.isFinite(abonelik.denemeBitisTarihi)) {
+    const denemeBitis = new Date(abonelik.denemeBitisTarihi);
+    denemeBitis.setHours(0, 0, 0, 0);
+    if (denemeBitis >= bugun) {
+      return denemeBitis;
+    }
+  }
+
   const hedefOlustur = (yil: number, ay: number, gun: number) => {
     const sonGun = new Date(yil, ay + 1, 0).getDate();
     return new Date(yil, ay, Math.min(gun, sonGun));
@@ -575,6 +710,7 @@ export function kalanGun(
     | (Pick<Abonelik, "odemeGunu" | "baslangicTarihi"> & {
         periyot?: OdemePeriyodu;
         odemeAyi?: number;
+        denemeBitisTarihi?: number;
       }),
 ) {
   const bugun = new Date();
@@ -589,14 +725,18 @@ export function kalanGun(
   return Math.round((hedef.getTime() - bugun.getTime()) / 86400000);
 }
 
-export function kalanEtiket(n: number) {
+export function kalanEtiket(n: number, dil: DilKodu = "tr") {
+  if (dil === "en") {
+    if (n === 0) return "Today";
+    if (n === 1) return "Tomorrow";
+    return `In ${n} days`;
+  }
   if (n === 0) return "Bugün";
   if (n === 1) return "Yarın";
   return `${n} gün sonra`;
 }
 
-export const para = (n: number) =>
-  n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+export const para = (n: number, birim: ParaBirimi = "TRY") => paraFormatla(n, birim);
 
 function ayIndeksi(tarih: Date) {
   return tarih.getFullYear() * 12 + tarih.getMonth();
@@ -617,8 +757,17 @@ export function kalanAySayisi(abonelik: Abonelik, referans: Date = new Date()): 
   return Math.max(0, bitisAyHaric - ayIndeksi(referans));
 }
 
-export function sureEtiketi(abonelik: Abonelik, referans: Date = new Date()) {
+export function sureEtiketi(
+  abonelik: Abonelik,
+  referans: Date = new Date(),
+  dil: DilKodu = "tr",
+) {
   const kalan = kalanAySayisi(abonelik, referans);
+  if (dil === "en") {
+    if (kalan === null) return "Unlimited";
+    if (kalan <= 1) return "Final mo";
+    return `${kalan} mo left`;
+  }
   if (kalan === null) return "Süresiz";
   if (kalan <= 1) return "Son ay";
   return `${kalan} ay kaldı`;
@@ -680,7 +829,11 @@ export function taksitDurumu(taksit: Taksit, referans: Date = new Date()) {
   };
 }
 
-export function yillikTahmin(liste: Abonelik[]) {
+export function yillikTahmin(
+  liste: Abonelik[],
+  hedefBirim: ParaBirimi = "TRY",
+  kurlar: KurTablosu = VARSAYILAN_KURLAR,
+) {
   const buAy = ayIndeksi(new Date());
   return liste.reduce((toplam, abonelik) => {
     let aktifAy = 12;
@@ -689,9 +842,18 @@ export function yillikTahmin(liste: Abonelik[]) {
       const bitisAyHaric = baslangicAy + abonelikSuresi(abonelik);
       aktifAy = Math.min(Math.max(bitisAyHaric - Math.max(baslangicAy, buAy), 0), 12);
     }
-    if (abonelik.periyot === "yillik") {
-      return toplam + (aktifAy === 12 ? abonelik.tutar : (abonelik.tutar / 12) * aktifAy);
-    }
-    return toplam + abonelik.tutar * aktifAy;
+    const hamYillik =
+      abonelik.periyot === "yillik"
+        ? aktifAy === 12
+          ? abonelik.tutar
+          : (abonelik.tutar / 12) * aktifAy
+        : abonelik.tutar * aktifAy;
+    const cevrilmis = tutarCevir(
+      hamYillik,
+      abonelik.birim ?? "TRY",
+      hedefBirim,
+      kurlar,
+    );
+    return toplam + cevrilmis;
   }, 0);
 }

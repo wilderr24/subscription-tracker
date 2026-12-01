@@ -3,12 +3,15 @@ import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import KarsilamaEkrani from "../components/karsilama";
 import { BildirimProvider } from "../lib/bildirim";
+import { DilProvider } from "../lib/dil";
 import { FiyatProvider } from "../lib/fiyatlar";
+import { KurProvider } from "../lib/kur";
 import { SubsProvider, useSubs } from "../lib/store";
-import { R } from "../lib/tema";
+import { TemaProvider, useTema } from "../lib/tema";
 
 function AnaAkim() {
   const { profilYuklendi, karsilamaTamam } = useSubs();
+  const { R, koyuMu } = useTema();
 
   if (!profilYuklendi) {
     return <View style={{ flex: 1, backgroundColor: R.bg }} />;
@@ -17,7 +20,7 @@ function AnaAkim() {
   if (!karsilamaTamam) {
     return (
       <>
-        <StatusBar style="dark" />
+        <StatusBar style={koyuMu ? "light" : "dark"} />
         <KarsilamaEkrani />
       </>
     );
@@ -25,8 +28,13 @@ function AnaAkim() {
 
   return (
     <>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <StatusBar style={koyuMu ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: R.bg },
+        }}
+      >
         <Stack.Screen name="ekle" options={{ presentation: "modal" }} />
         <Stack.Screen name="duzenle" options={{ presentation: "modal" }} />
         <Stack.Screen name="ozel" options={{ presentation: "modal" }} />
@@ -38,12 +46,18 @@ function AnaAkim() {
 
 export default function RootLayout() {
   return (
-    <SubsProvider>
-      <FiyatProvider>
-        <BildirimProvider>
-          <AnaAkim />
-        </BildirimProvider>
-      </FiyatProvider>
-    </SubsProvider>
+    <TemaProvider>
+      <DilProvider>
+        <KurProvider>
+          <SubsProvider>
+            <FiyatProvider>
+              <BildirimProvider>
+                <AnaAkim />
+              </BildirimProvider>
+            </FiyatProvider>
+          </SubsProvider>
+        </KurProvider>
+      </DilProvider>
+    </TemaProvider>
   );
 }
