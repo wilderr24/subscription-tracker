@@ -18,7 +18,7 @@ Dijital aboneliklerini, ücretsiz deneme sürelerini ve kredi kartı / alışver
   - Choose your global **Display Currency** in Settings — dashboard totals, 12-month analytics, calendar day sums, and monthly caps convert automatically via live cached exchange rates (`src/lib/kur.tsx`), while individual cards preserve their native billing currency alongside an `≈` live equivalent.
 - **🌍 Bilingual Interface (Türkçe & English):**
   - Instant runtime switching between **Türkçe** and **English** across all screens, category labels, catalog plan names, and scheduled local notifications (`src/lib/dil.tsx`).
-- **🌙 Light, Dark & System Themes + Smoked Liquid Glass:**
+- **🌙 Light, Dark & System Themes:**
   - Deep midnight-slate **Dark Mode**, crisp **Light Mode**, and automatic **System** appearance (`src/lib/tema.tsx`), paired with a seasonal **Liquid Glass / Smoked Glass** aesthetic in the Expenses analytics view.
 - **🎁 Free Trial Tracking & Cancellation Alerts (Ücretsiz Deneme Takibi):**
   - Mark subscriptions on a free trial (`7d`, `14d`, `30d`, or custom days). Excludes pre-billing months from expense totals and schedules dedicated **2-day, 1-day, and same-day** trial-expiration warnings before the first charge hits.
