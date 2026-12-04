@@ -20,18 +20,20 @@ Dijital aboneliklerini, ortak (bölüşülen) planlarını, ücretsiz deneme sü
   - Split family or roommate plans across `2–20` people — calculates only **your personal share** (`1/N`) across monthly/yearly totals and notifications while tracking total savings.
 - **⏸️ Pause / Freeze Subscriptions (Abonelik Dondurma):**
   - Temporarily pause seasonal or unused subscriptions with one tap without losing historical expense records, excluding paused months from totals and reminders until resumed.
-- **💳 Card & Account Statement Breakdown (Kart & Hesap Özeti):**
-  - Link subscriptions and installments to specific credit cards or accounts (`World`, `Bonus`, `Enpara`, `N26`, `Wise`, etc.) to preview exact monthly load per card in Expenses.
+- **💳 Credit Card Installments & Statement Breakdown (`Taksitler` & Kart Özeti):**
+  - Compute installment plans from total or monthly price, account for already-paid months, and link subscriptions/installments to specific cards or accounts (`World`, `Bonus`, `Enpara`, `N26`, `Wise`, etc.) to preview exact monthly load per card.
 - **💡 Smart Insights & Price Hike Watch (Akıllı İçgörüler & Zam Takibi):**
   - Automatically tracks percentage price changes (`+25%`) when updating plans and surfaces personalized savings insights (shared savings, annual switch estimates, upcoming installment payoffs).
 - **🔐 Biometric App Lock (Parmak İzi & Face ID Kilidi):**
   - Optional biometric/device-PIN lock (`expo-local-authentication`) on launch and when returning from the background (`src/lib/kilit.tsx`).
 - **📦 JSON Backup / Restore & Excel CSV Export (Yedekleme ve CSV Çıktısı):**
   - One-tap full JSON backup & restore (`expo-file-system` + `expo-document-picker` + `expo-sharing`) plus UTF-8 BOM formatted CSV spreadsheet export compatible with Excel and Google Sheets (`src/lib/yedek.ts`).
-- **🎁 Free Trial Tracking & Pull-Down Payment Calendar:**
-  - Dedicated `2d / 1d / 0d` trial-expiration alerts before first billing, plus a sleek Reanimated pull-down monthly calendar (`src/components/acilir-takvim.tsx`) inside the Liquid Glass / Smoked Glass Expenses view.
-- **🌍 Bilingual UI & Adaptive Themes:**
-  - Instant **Türkçe / English** switching (`src/lib/dil.tsx`) and **Light / Dark / System** themes (`src/lib/tema.tsx`).
+- **🎁 Free Trial Tracking & Cancellation Alerts (Ücretsiz Deneme Takibi):**
+  - Mark subscriptions on a free trial (`7d`, `14d`, `30d`, or custom days). Excludes pre-billing months from expense totals and schedules dedicated **2-day, 1-day, and same-day** trial-expiration warnings before the first charge hits.
+- **📅 Pull-Down Interactive Payment Calendar & Monthly Budget Limit:**
+  - Sleek Reanimated pull-down monthly calendar (`src/components/acilir-takvim.tsx`) inside Expenses, plus an optional monthly fixed spending cap with proportional FX conversion.
+- **🌍 Bilingual Interface & Light / Dark / System Themes:**
+  - Instant runtime switching between **Türkçe** and **English** (`src/lib/dil.tsx`) and **Light / Dark / System** appearance (`src/lib/tema.tsx`).
 - **🤖 Automated Catalog Price Checker (GitHub Actions):**
   - Weekly scheduled workflow (`.github/workflows/fiyat-guncelle.yml` + `scripts/fiyat-guncelle.mjs`) inspects official pricing pages & FX rates with outlier guards and opens an automated Pull Request.
 
