@@ -2,7 +2,7 @@
   "expo": {
     "name": "Abonelik & Taksit",
     "slug": "abonelik-takip",
-    "version": "2.0.0",
+    "version": "2.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "aboneliktakip",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.wilderr24.aboneliktakip",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -34,6 +34,13 @@
           "backgroundColor": "#208AEF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Abonelik ve taksit verilerini korumak için Face ID kullanılır."
         }
       ]
     ],

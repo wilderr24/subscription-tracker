@@ -65,6 +65,8 @@ const KATEGORI_HARITASI: Record<string, string> = {
 const KART_HARITASI: Record<string, string> = {
   "Kredi Kartı": "Credit Card",
   "Nakit / Senet": "Cash / Bill",
+  "Kart belirtilmedi": "Unspecified Card",
+  Belirtilmedi: "None",
   Diğer: "Other",
   Tümü: "All",
 };

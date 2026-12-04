@@ -18,8 +18,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Logo from "../components/logo";
 import {
   DenemeSuresiAlani,
+  OdemeKartiSecici,
   OdemeTarihiAlanlari,
   odemeVeSureDogrula,
+  OrtakPaylasimAlani,
   ParaBirimiSecici,
   PeriyotSecici,
   SureAlanlari,
@@ -62,6 +64,9 @@ export default function Ekle() {
   const [kalanAy, setKalanAy] = useState("12");
   const [denemeAcik, setDenemeAcik] = useState(false);
   const [denemeGun, setDenemeGun] = useState("7");
+  const [ortakAcik, setOrtakAcik] = useState(false);
+  const [ortakSayisi, setOrtakSayisi] = useState("2");
+  const [kartAdi, setKartAdi] = useState("");
 
   function denemeGunGuncelle(yeniGunStr: string) {
     setDenemeGun(yeniGunStr);
@@ -142,6 +147,8 @@ export default function Ekle() {
       dil,
       denemeAcik,
       denemeGun,
+      ortakAcik,
+      ortakSayisi,
     );
     if (!dogrulanan) return;
 
@@ -206,6 +213,8 @@ export default function Ekle() {
       plan,
       tutar,
       birim,
+      ortakSayisi: dogrulanan.ortakSayisi,
+      kartAdi: kartAdi.trim() || undefined,
       periyot,
       suresiz,
       kalanAy: dogrulanan.kalanAy,
@@ -510,12 +519,26 @@ export default function Ekle() {
               </View>
             )}
 
+            <OrtakPaylasimAlani
+              ortakAcik={ortakAcik}
+              onOrtakAcikDegistir={setOrtakAcik}
+              kisiSayisi={ortakSayisi}
+              onKisiSayisiDegistir={setOrtakSayisi}
+              toplamTutar={
+                periyot === "yillik" ? etkinAylikOnizleme * 12 : etkinAylikOnizleme
+              }
+              birim={birim}
+              periyot={periyot}
+            />
+
             <DenemeSuresiAlani
               acik={denemeAcik}
               onAcikDegistir={denemeDurumDegistir}
               kalanGun={denemeGun}
               onKalanGunDegistir={denemeGunGuncelle}
             />
+
+            <OdemeKartiSecici deger={kartAdi} onDegistir={setKartAdi} />
 
             <OdemeTarihiAlanlari
               periyot={periyot}

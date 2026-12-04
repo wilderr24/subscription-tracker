@@ -10,13 +10,14 @@ import {
   View,
   ViewStyle,
 } from "react-native";
-import { AYLAR_KISA_AD, DilKodu, useDil } from "../lib/dil";
+import { AYLAR_KISA_AD, DilKodu, kartAdiCevir, useDil } from "../lib/dil";
 import { PARA_BIRIMLERI, ParaBirimi } from "../lib/kur";
-import { OdemePeriyodu } from "../lib/store";
+import { HAZIR_KARTLAR, OdemePeriyodu, para } from "../lib/store";
 import { RenkPaleti, useTema } from "../lib/tema";
 
 const HIZLI_SURELER = ["3", "6", "12", "24"];
 const HIZLI_DENEME_GUNLERI = ["7", "14", "30", "60", "90"];
+const HIZLI_ORTAK_SAYILARI = ["2", "3", "4", "5", "6"];
 
 export function ParaBirimiSecici({
   deger,
@@ -363,6 +364,206 @@ export function SureAlanlari({
   );
 }
 
+export function OrtakPaylasimAlani({
+  ortakAcik,
+  onOrtakAcikDegistir,
+  kisiSayisi,
+  onKisiSayisiDegistir,
+  toplamTutar,
+  birim = "TRY",
+  periyot = "aylik",
+}: {
+  ortakAcik: boolean;
+  onOrtakAcikDegistir: (yeni: boolean) => void;
+  kisiSayisi: string;
+  onKisiSayisiDegistir: (v: string) => void;
+  toplamTutar: number;
+  birim?: ParaBirimi;
+  periyot?: OdemePeriyodu;
+}) {
+  const { R, golge, koyuMu } = useTema();
+  const { dil } = useDil();
+  const en = dil === "en";
+  const s = useMemo(() => stilleriOlustur(R, golge, koyuMu), [R, golge, koyuMu]);
+
+  const adet = parseInt(kisiSayisi.trim(), 10);
+  const gecerliAdet = Number.isInteger(adet) && adet >= 2 && adet <= 20 ? adet : 2;
+  const kisiBasi =
+    Number.isFinite(toplamTutar) && toplamTutar > 0 ? toplamTutar / gecerliAdet : 0;
+
+  return (
+    <View style={{ marginTop: 18 }}>
+      <View style={s.denemeKart}>
+        <View style={s.denemeUst}>
+          <View style={[s.denemeIkonKutu, { backgroundColor: R.maviAcik }]}>
+            <Ionicons name="people-outline" size={20} color={R.mavi} />
+          </View>
+          <View style={{ flex: 1, marginLeft: 10, paddingRight: 8 }}>
+            <Text style={s.denemeBaslik}>
+              {en ? "Split / Shared subscription" : "Ortak / Bölüşülen abonelik"}
+            </Text>
+            <Text style={s.denemeAlt}>
+              {en
+                ? "Counts only your personal share in totals"
+                : "Aile veya arkadaşlarla bölüşüyorsan senin payını hesaplar"}
+            </Text>
+          </View>
+          <Switch
+            value={ortakAcik}
+            onValueChange={onOrtakAcikDegistir}
+            trackColor={{ true: R.mavi, false: koyuMu ? "#334155" : "#D5D7E0" }}
+            thumbColor="#fff"
+          />
+        </View>
+
+        {ortakAcik && (
+          <View style={s.denemeAltAlan}>
+            <View style={s.sureChipler}>
+              {HIZLI_ORTAK_SAYILARI.map((k) => {
+                const secili = kisiSayisi.trim() === k;
+                return (
+                  <Pressable
+                    key={k}
+                    onPress={() => onKisiSayisiDegistir(k)}
+                    style={[s.denemeChip, secili && { backgroundColor: R.mavi }]}
+                  >
+                    <Text style={[s.denemeChipYazi, secili && { color: "#fff" }]}>
+                      {en ? `${k}p` : `${k} kişi`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <TextInput
+              style={s.denemeInput}
+              placeholder={
+                en ? "Total people sharing (2-20)" : "Toplam kaç kişi bölüşüyor? (2-20)"
+              }
+              placeholderTextColor={R.soluk}
+              keyboardType="number-pad"
+              value={kisiSayisi}
+              onChangeText={onKisiSayisiDegistir}
+              maxLength={2}
+            />
+            {kisiBasi > 0 && (
+              <View style={s.denemeBilgiSerit}>
+                <Ionicons name="pie-chart-outline" size={15} color={R.mavi} />
+                <Text style={[s.denemeBilgiYazi, { color: R.mavi }]}>
+                  {en
+                    ? `Your share (1/${gecerliAdet}): ${para(kisiBasi, birim)} / ${periyot === "yillik" ? "yr" : "mo"}`
+                    : `Senin payın (1/${gecerliAdet}): ${para(kisiBasi, birim)} / ${periyot === "yillik" ? "yıl" : "ay"}`}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function OdemeKartiSecici({
+  deger,
+  onDegistir,
+}: {
+  deger: string;
+  onDegistir: (yeni: string) => void;
+}) {
+  const { R, golge, koyuMu } = useTema();
+  const { dil } = useDil();
+  const en = dil === "en";
+  const s = useMemo(() => stilleriOlustur(R, golge, koyuMu), [R, golge, koyuMu]);
+
+  return (
+    <View>
+      <Text style={s.etiket}>
+        {en ? "Payment card / account (optional)" : "Ödeme kartı / hesabı (isteğe bağlı)"}
+      </Text>
+      <View style={s.kartChipIzgara}>
+        <Pressable
+          onPress={() => onDegistir("")}
+          style={[s.kartSecimChip, deger.trim() === "" && s.ayChipAktif]}
+        >
+          <Text
+            style={[
+              s.ayChipYazi,
+              deger.trim() === "" && s.ayChipYaziAktif,
+            ]}
+          >
+            {en ? "None" : "Belirtilmedi"}
+          </Text>
+        </Pressable>
+        {HAZIR_KARTLAR.map((k) => {
+          const aktif = deger.trim().toLowerCase() === k.toLowerCase();
+          return (
+            <Pressable
+              key={k}
+              onPress={() => onDegistir(k)}
+              style={[s.kartSecimChip, aktif && s.ayChipAktif]}
+            >
+              <Text style={[s.ayChipYazi, aktif && s.ayChipYaziAktif]}>
+                {kartAdiCevir(k, dil)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <TextInput
+        style={[s.input, { marginTop: 10 }]}
+        placeholder={
+          en
+            ? "Or type custom card/bank (e.g. N26, Wise, Bonus)"
+            : "Veya kart/hesap adı yaz (örn. Enpara, Sanal Kart)"
+        }
+        placeholderTextColor={R.soluk}
+        value={deger}
+        onChangeText={onDegistir}
+      />
+    </View>
+  );
+}
+
+export function DondurmaAlani({
+  donduruldu,
+  onDegistir,
+}: {
+  donduruldu: boolean;
+  onDegistir: (yeni: boolean) => void;
+}) {
+  const { R, golge, koyuMu } = useTema();
+  const { dil } = useDil();
+  const en = dil === "en";
+  const s = useMemo(() => stilleriOlustur(R, golge, koyuMu), [R, golge, koyuMu]);
+
+  return (
+    <View style={{ marginTop: 18 }}>
+      <View style={s.denemeKart}>
+        <View style={s.denemeUst}>
+          <View style={[s.denemeIkonKutu, { backgroundColor: R.anaAcik }]}>
+            <Ionicons name="pause-circle-outline" size={22} color={R.ana} />
+          </View>
+          <View style={{ flex: 1, marginLeft: 10, paddingRight: 8 }}>
+            <Text style={s.denemeBaslik}>
+              {en ? "Pause subscription" : "Aboneliği dondur (Duraklat)"}
+            </Text>
+            <Text style={s.denemeAlt}>
+              {en
+                ? "Pauses monthly charges & reminders without deleting history"
+                : "Geçmişi silmeden aylık toplamdan ve bildirimlerden çıkarır"}
+            </Text>
+          </View>
+          <Switch
+            value={donduruldu}
+            onValueChange={onDegistir}
+            trackColor={{ true: R.ana, false: koyuMu ? "#334155" : "#D5D7E0" }}
+            thumbColor="#fff"
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export function odemeVeSureDogrula(
   gunStr: string,
   suresiz: boolean,
@@ -370,9 +571,26 @@ export function odemeVeSureDogrula(
   dil: DilKodu = "tr",
   denemeAcik: boolean = false,
   denemeGunStr: string = "7",
+  ortakAcik: boolean = false,
+  ortakKisiStr: string = "2",
 ) {
   const en = dil === "en";
   let denemeBitisTarihi: number | undefined;
+  let ortakSayisi = 1;
+
+  if (ortakAcik) {
+    const oSayi = parseInt(ortakKisiStr.trim(), 10);
+    if (!Number.isInteger(oSayi) || oSayi < 2 || oSayi > 20) {
+      Alert.alert(
+        en ? "Invalid split count" : "Geçersiz kişi sayısı",
+        en
+          ? "Enter a number of people between 2 and 20."
+          : "Bölüşen kişi sayısını 2 ile 20 arasında gir.",
+      );
+      return null;
+    }
+    ortakSayisi = oSayi;
+  }
 
   if (denemeAcik) {
     const dGun = parseInt(denemeGunStr.trim(), 10);
@@ -412,9 +630,9 @@ export function odemeVeSureDogrula(
       );
       return null;
     }
-    return { gun, kalanAy, denemeBitisTarihi };
+    return { gun, kalanAy, denemeBitisTarihi, ortakSayisi };
   }
-  return { gun, kalanAy: undefined, denemeBitisTarihi };
+  return { gun, kalanAy: undefined, denemeBitisTarihi, ortakSayisi };
 }
 
 function stilleriOlustur(R: RenkPaleti, golge: ViewStyle, koyuMu: boolean) {
@@ -490,6 +708,15 @@ function stilleriOlustur(R: RenkPaleti, golge: ViewStyle, koyuMu: boolean) {
     },
     denemeBilgiYazi: { color: R.turuncu, fontSize: 12, fontWeight: "700" },
     ayIzgara: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    kartChipIzgara: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    kartSecimChip: {
+      backgroundColor: R.kart,
+      borderRadius: 14,
+      paddingHorizontal: 13,
+      paddingVertical: 9,
+      ...kartSinir,
+      ...golge,
+    },
     ayChip: {
       width: "23%",
       flexGrow: 1,

@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { saatFormatla, useBildirim } from "../../lib/bildirim";
 import { DilKodu, kontrolTarihiCevir, useDil } from "../../lib/dil";
 import { useKatalog } from "../../lib/fiyatlar";
+import { useKilit } from "../../lib/kilit";
 import {
   BIRIM_SEMBOL,
   PARA_BIRIMLERI,
@@ -25,12 +26,18 @@ import {
 } from "../../lib/kur";
 import { aylikTutar, para, useSubs } from "../../lib/store";
 import { RenkPaleti, TemaTercihi, useTema } from "../../lib/tema";
+import {
+  csvRaporPaylas,
+  jsonYedekPaylas,
+  jsonYedekSecVeOku,
+} from "../../lib/yedek";
 
 const HIZLI_DAKIKALAR = [0, 15, 30, 45];
 
 export default function Ayarlar() {
   const { ayarlar, ayarlariDegistir, testGonder } = useBildirim();
   const { kaynak, kontrolTarihi, yukleniyor, yenile } = useKatalog();
+  const { kilitAcik, kilitTercihiDegistir } = useKilit();
   const {
     anaBirim,
     kurlar,
@@ -44,9 +51,12 @@ export default function Ayarlar() {
     profilAdi,
     profilAdiKaydet,
     liste,
+    tumKayitlar,
     aktifTaksitler,
+    tumTaksitler,
     butceLimiti,
     butceLimitiKaydet,
+    yedektenYukle,
   } = useSubs();
   const { dil, dilDegistir } = useDil();
   const { tercih, koyuMu, R, golge, tercihDegistir } = useTema();
@@ -63,6 +73,7 @@ export default function Ayarlar() {
 
   const [limitModalAcik, setLimitModalAcik] = useState(false);
   const [taslakLimit, setTaslakLimit] = useState("");
+  const [yedekIslemde, setYedekIslemde] = useState(false);
 
   const hazirLimitler =
     anaBirim === "TRY" ? [1500, 3000, 5000, 10000, 20000] : [50, 100, 250, 500, 1000];
@@ -247,6 +258,104 @@ export default function Ayarlar() {
     }
     await butceLimitiKaydet(deger);
     setLimitModalAcik(false);
+  }
+
+  async function kilitDegistir(yeniAcik: boolean) {
+    const sonuc = await kilitTercihiDegistir(yeniAcik);
+    if (!sonuc.basarili && sonuc.sebep === "donanim_yok") {
+      Alert.alert(
+        en ? "Biometrics not set up" : "Biyometrik kilit bulunamadı",
+        en
+          ? "Please configure Face ID, fingerprint, or device screen lock in your phone's Settings first."
+          : "Önce telefonunun Ayarlar menüsünden parmak izi, yüz tanıma veya ekran kilidi tanımlamalısın.",
+      );
+    }
+  }
+
+  async function yedekDisaAktar() {
+    if (yedekIslemde) return;
+    setYedekIslemde(true);
+    try {
+      await jsonYedekPaylas({
+        abonelikler: tumKayitlar,
+        taksitler: tumTaksitler,
+        profilAdi,
+        butceLimiti,
+        anaBirim,
+        dil,
+      });
+    } catch (hata: any) {
+      Alert.alert(
+        en ? "Backup error" : "Yedekleme hatası",
+        hata?.message || (en ? "Could not create backup file." : "Yedek dosyası oluşturulamadı."),
+      );
+    } finally {
+      setYedekIslemde(false);
+    }
+  }
+
+  async function yedekIceAktar() {
+    if (yedekIslemde) return;
+    setYedekIslemde(true);
+    try {
+      const okunan = await jsonYedekSecVeOku(dil);
+      if (!okunan) return;
+      const abAdet = okunan.abonelikler?.length ?? 0;
+      const tkAdet = okunan.taksitler?.length ?? 0;
+
+      Alert.alert(
+        en ? "Restore Backup?" : "Yedek geri yüklensin mi?",
+        en
+          ? `Found ${abAdet} subscriptions and ${tkAdet} installments. This will replace your current records.`
+          : `Yedek dosyasında ${abAdet} abonelik ve ${tkAdet} taksit kaydı bulundu. Mevcut kayıtların bu yedekle değiştirilsin mi?`,
+        [
+          { text: en ? "Cancel" : "Vazgeç", style: "cancel" },
+          {
+            text: en ? "Restore" : "Geri yükle",
+            onPress: async () => {
+              const sonuc = await yedektenYukle(okunan);
+              if (okunan.anaBirim) {
+                await anaBirimDegistir(okunan.anaBirim);
+              }
+              Alert.alert(
+                en ? "Backup restored" : "Yedek yüklendi",
+                en
+                  ? `Restored ${sonuc.abonelikSayisi} subscriptions and ${sonuc.taksitSayisi} installments.`
+                  : `${sonuc.abonelikSayisi} abonelik ve ${sonuc.taksitSayisi} taksit başarıyla geri yüklendi.`,
+              );
+            },
+          },
+        ],
+      );
+    } catch (hata: any) {
+      Alert.alert(
+        en ? "Restore failed" : "Geri yükleme başarısız",
+        hata?.message || (en ? "Could not read backup file." : "Yedek dosyası okunamadı."),
+      );
+    } finally {
+      setYedekIslemde(false);
+    }
+  }
+
+  async function csvDisaAktar() {
+    if (yedekIslemde) return;
+    setYedekIslemde(true);
+    try {
+      await csvRaporPaylas({
+        abonelikler: tumKayitlar,
+        taksitler: tumTaksitler,
+        anaBirim,
+        kurlar,
+        dil,
+      });
+    } catch (hata: any) {
+      Alert.alert(
+        en ? "Export error" : "Dışa aktarma hatası",
+        hata?.message || (en ? "Could not export CSV." : "CSV tablosu oluşturulamadı."),
+      );
+    } finally {
+      setYedekIslemde(false);
+    }
   }
 
   const aktifSaatMetni = saatFormatla(ayarlar.saat, ayarlar.dakika);
@@ -591,6 +700,95 @@ export default function Ayarlar() {
           </>
         )}
 
+        {/* Güvenlik / Uygulama Kilidi */}
+        <Text style={s.bolum}>{en ? "Security" : "Güvenlik"}</Text>
+        <View style={s.kart}>
+          <View style={s.satir}>
+            <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 12 }}>
+              <View style={s.saatIkonKutu}>
+                <Ionicons name="finger-print" size={22} color={R.ana} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={s.ad}>
+                  {en ? "Biometric App Lock" : "Biyometrik uygulama kilidi"}
+                </Text>
+                <Text style={s.soluk}>
+                  {en
+                    ? "Require Face ID, fingerprint, or PIN on app launch"
+                    : "Açılışta parmak izi, Face ID veya ekran kilidi iste"}
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={kilitAcik}
+              onValueChange={kilitDegistir}
+              trackColor={{ true: R.ana, false: koyuMu ? "#334155" : "#D5D7E0" }}
+              thumbColor="#fff"
+            />
+          </View>
+        </View>
+
+        {/* Veri & Yedekleme */}
+        <Text style={s.bolum}>
+          {en ? "Backup & Export" : "Yedekleme ve Dışa Aktarma"}
+        </Text>
+        <View style={s.kart}>
+          <Text style={s.ad}>
+            {en ? "Protect or export your financial records" : "Verilerini güvenle yedekle veya tabloya aktar"}
+          </Text>
+          <Text style={s.soluk}>
+            {en
+              ? `${tumKayitlar.length} total subscriptions · ${tumTaksitler.length} total installments`
+              : `Toplam ${tumKayitlar.length} abonelik · ${tumTaksitler.length} taksit kaydı`}
+          </Text>
+
+          <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
+            <Pressable
+              onPress={yedekDisaAktar}
+              disabled={yedekIslemde}
+              style={({ pressed }) => [
+                s.yedekButon,
+                { backgroundColor: R.anaAcik },
+                (pressed || yedekIslemde) && { opacity: 0.7 },
+              ]}
+            >
+              <Ionicons name="cloud-upload-outline" size={18} color={R.ana} />
+              <Text style={[s.yedekButonYazi, { color: R.ana }]}>
+                {en ? "Backup (JSON)" : "Yedek Al (JSON)"}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={yedekIceAktar}
+              disabled={yedekIslemde}
+              style={({ pressed }) => [
+                s.yedekButon,
+                { backgroundColor: R.taksitAcik },
+                (pressed || yedekIslemde) && { opacity: 0.7 },
+              ]}
+            >
+              <Ionicons name="cloud-download-outline" size={18} color={R.taksit} />
+              <Text style={[s.yedekButonYazi, { color: R.taksit }]}>
+                {en ? "Restore JSON" : "Yedek Yükle"}
+              </Text>
+            </Pressable>
+          </View>
+
+          <Pressable
+            onPress={csvDisaAktar}
+            disabled={yedekIslemde}
+            style={({ pressed }) => [
+              s.csvButon,
+              (pressed || yedekIslemde) && { opacity: 0.75 },
+            ]}
+          >
+            <Ionicons name="grid-outline" size={18} color={R.yesil} />
+            <Text style={[s.yedekButonYazi, { color: R.yesil }]}>
+              {en ? "Export Spreadsheet (CSV / Excel)" : "Excel / CSV Tablosu Olarak Paylaş"}
+            </Text>
+          </Pressable>
+        </View>
+
         {/* Fiyat Listesi */}
         <Text style={s.bolum}>{en ? "Price Catalog" : "Fiyat Listesi"}</Text>
         <View style={s.kart}>
@@ -897,6 +1095,27 @@ function stilleriOlustur(R: RenkPaleti, golge: ViewStyle, koyuMu: boolean) {
     },
     birimSembolYazi: { color: R.ana, fontSize: 18, fontWeight: "800" },
     kurBilgiBaslik: { color: R.yazi, fontSize: 13, fontWeight: "800" },
+    yedekButon: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 12,
+      paddingHorizontal: 10,
+      borderRadius: 14,
+    },
+    csvButon: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: R.yesilAcik,
+      paddingVertical: 12,
+      borderRadius: 14,
+      marginTop: 10,
+    },
+    yedekButonYazi: { fontSize: 13, fontWeight: "800" },
     seciliCerceve: {
       borderColor: R.ana,
       backgroundColor: koyuMu ? "rgba(133, 119, 250, 0.1)" : "#F8F7FF",

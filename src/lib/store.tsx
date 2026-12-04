@@ -18,6 +18,11 @@ export type Abonelik = {
   plan: string;
   tutar: number;
   birim: ParaBirimi;
+  ortakSayisi?: number;
+  kartAdi?: string;
+  donduruldu?: boolean;
+  oncekiTutar?: number;
+  zamTarihi?: number;
   periyot: OdemePeriyodu;
   suresiz: boolean;
   kalanAy: number;
@@ -36,6 +41,9 @@ export type YeniAbonelik = {
   plan: string;
   tutar: number;
   birim?: ParaBirimi;
+  ortakSayisi?: number;
+  kartAdi?: string;
+  donduruldu?: boolean;
   periyot: OdemePeriyodu;
   suresiz: boolean;
   kalanAy?: number;
@@ -208,6 +216,7 @@ export const HAZIR_KARTLAR = [
   "Bankkart",
   "QNB",
   "Enpara",
+  "Papara",
   "Nakit / Senet",
 ];
 
@@ -241,6 +250,13 @@ export const AYLAR_KISA = [
   "Ara",
 ] as const;
 
+export type YedekYuklemeGirdisi = {
+  abonelikler?: Partial<Abonelik>[];
+  taksitler?: Partial<Taksit>[];
+  profilAdi?: string;
+  butceLimiti?: number | null;
+};
+
 type Baglam = {
   liste: Abonelik[];
   tumKayitlar: Abonelik[];
@@ -252,6 +268,7 @@ type Baglam = {
   butceLimiti: number | null;
   ekle: (a: YeniAbonelik) => void;
   guncelle: (id: string, yama: AbonelikGuncelleme) => void;
+  dondurDegistir: (id: string) => void;
   sil: (id: string) => void;
   kaliciSil: (id: string) => void;
   taksitEkle: (t: YeniTaksit) => void;
@@ -260,6 +277,10 @@ type Baglam = {
   taksitKaliciSil: (id: string) => void;
   profilAdiKaydet: (ad: string) => Promise<void>;
   butceLimitiKaydet: (limit: number | null) => Promise<void>;
+  yedektenYukle: (veri: YedekYuklemeGirdisi) => Promise<{
+    abonelikSayisi: number;
+    taksitSayisi: number;
+  }>;
 };
 
 const Ctx = createContext<Baglam>({
@@ -273,6 +294,7 @@ const Ctx = createContext<Baglam>({
   butceLimiti: null,
   ekle: () => {},
   guncelle: () => {},
+  dondurDegistir: () => {},
   sil: () => {},
   kaliciSil: () => {},
   taksitEkle: () => {},
@@ -281,6 +303,7 @@ const Ctx = createContext<Baglam>({
   taksitKaliciSil: () => {},
   profilAdiKaydet: async () => {},
   butceLimitiKaydet: async () => {},
+  yedektenYukle: async () => ({ abonelikSayisi: 0, taksitSayisi: 0 }),
 });
 
 const ANAHTAR = "abonelikler-v1";
@@ -314,12 +337,35 @@ function normalizeAbonelik(ham: Partial<Abonelik>, varsayilanZaman: number): Abo
       ? (ham.odemeGunu as number)
       : 1;
 
+  const ortakSayisi =
+    typeof ham.ortakSayisi === "number" &&
+    Number.isInteger(ham.ortakSayisi) &&
+    ham.ortakSayisi >= 2 &&
+    ham.ortakSayisi <= 20
+      ? ham.ortakSayisi
+      : 1;
+  const temizKart =
+    typeof ham.kartAdi === "string" && ham.kartAdi.trim().length > 0
+      ? ham.kartAdi.trim()
+      : undefined;
+
   return {
     id: String(ham.id ?? varsayilanZaman),
     ad: String(ham.ad ?? ""),
     plan: String(ham.plan ?? "Standart"),
     tutar: Number.isFinite(ham.tutar) ? (ham.tutar as number) : 0,
     birim: gecerliBirimMi(ham.birim) ? ham.birim : "TRY",
+    ortakSayisi,
+    kartAdi: temizKart,
+    donduruldu: Boolean(ham.donduruldu),
+    oncekiTutar:
+      typeof ham.oncekiTutar === "number" && Number.isFinite(ham.oncekiTutar)
+        ? ham.oncekiTutar
+        : undefined,
+    zamTarihi:
+      typeof ham.zamTarihi === "number" && Number.isFinite(ham.zamTarihi)
+        ? ham.zamTarihi
+        : undefined,
     periyot,
     suresiz,
     kalanAy,
@@ -464,12 +510,18 @@ export function SubsProvider({ children }: { children: ReactNode }) {
   const ekle = (a: YeniAbonelik) => {
     const simdi = Date.now();
     const buAy = new Date(simdi).getMonth();
+    const ortak =
+      typeof a.ortakSayisi === "number" && a.ortakSayisi >= 2 ? Math.min(20, Math.round(a.ortakSayisi)) : 1;
+    const temizKart = a.kartAdi?.trim() ? a.kartAdi.trim() : undefined;
     const yeni: Abonelik = {
       id: `${simdi}-${Math.random().toString(36).slice(2, 6)}`,
       ad: a.ad.trim(),
       plan: a.plan.trim() || "Standart",
       tutar: a.tutar,
       birim: a.birim ?? "TRY",
+      ortakSayisi: ortak,
+      kartAdi: temizKart,
+      donduruldu: Boolean(a.donduruldu),
       periyot: a.periyot,
       suresiz: a.suresiz,
       kalanAy: a.suresiz ? 12 : Math.max(1, a.kalanAy ?? 12),
@@ -495,13 +547,41 @@ export function SubsProvider({ children }: { children: ReactNode }) {
         const toplamSure = yama.suresiz
           ? mevcut.kalanAy
           : gecenAy + Math.max(1, yama.kalanAy ?? 12);
+        const yeniBirim = yama.birim ?? mevcut.birim ?? "TRY";
+        const ayniBirimVePeriyot =
+          yeniBirim === mevcut.birim && yama.periyot === mevcut.periyot;
+        const fiyatDegisti =
+          ayniBirimVePeriyot &&
+          mevcut.tutar > 0 &&
+          yama.tutar > 0 &&
+          Math.abs(yama.tutar - mevcut.tutar) >= 0.01;
+
+        const ortak =
+          typeof yama.ortakSayisi === "number" && yama.ortakSayisi >= 2
+            ? Math.min(20, Math.round(yama.ortakSayisi))
+            : 1;
+        const temizKart = yama.kartAdi?.trim() ? yama.kartAdi.trim() : undefined;
 
         return {
           ...mevcut,
           ad: yama.ad.trim(),
           plan: yama.plan.trim() || "Standart",
           tutar: yama.tutar,
-          birim: yama.birim ?? mevcut.birim ?? "TRY",
+          birim: yeniBirim,
+          ortakSayisi: ortak,
+          kartAdi: temizKart,
+          donduruldu:
+            typeof yama.donduruldu === "boolean" ? yama.donduruldu : mevcut.donduruldu,
+          oncekiTutar: fiyatDegisti
+            ? mevcut.tutar
+            : ayniBirimVePeriyot
+              ? mevcut.oncekiTutar
+              : undefined,
+          zamTarihi: fiyatDegisti
+            ? Date.now()
+            : ayniBirimVePeriyot
+              ? mevcut.zamTarihi
+              : undefined,
           periyot: yama.periyot,
           suresiz: yama.suresiz,
           kalanAy: toplamSure,
@@ -517,6 +597,47 @@ export function SubsProvider({ children }: { children: ReactNode }) {
         };
       }),
     );
+  };
+
+  const dondurDegistir = (id: string) => {
+    setKayitlar((l) =>
+      l.map((ab) => (ab.id === id ? { ...ab, donduruldu: !ab.donduruldu } : ab)),
+    );
+  };
+
+  const yedektenYukle = async (veri: YedekYuklemeGirdisi) => {
+    const simdiZaman = Date.now();
+    const yeniAbonelikler = Array.isArray(veri.abonelikler)
+      ? veri.abonelikler.map((a, idx) => normalizeAbonelik(a, simdiZaman + idx))
+      : [];
+    const yeniTaksitler = Array.isArray(veri.taksitler)
+      ? veri.taksitler.map((t, idx) => normalizeTaksit(t, simdiZaman + idx))
+      : [];
+
+    setKayitlar(yeniAbonelikler);
+    setTaksitler(yeniTaksitler);
+    await Promise.all([
+      AsyncStorage.setItem(ANAHTAR, JSON.stringify(yeniAbonelikler)),
+      AsyncStorage.setItem(TAKSIT_ANAHTAR, JSON.stringify(yeniTaksitler)),
+    ]);
+
+    if (typeof veri.profilAdi === "string" && veri.profilAdi.trim()) {
+      const temiz = veri.profilAdi.trim();
+      setProfilAdi(temiz);
+      setKarsilamaTamam(true);
+      await Promise.all([
+        AsyncStorage.setItem(PROFIL_ANAHTAR, temiz),
+        AsyncStorage.setItem(KARSILAMA_ANAHTAR, "1"),
+      ]);
+    }
+    if (veri.butceLimiti !== undefined) {
+      await butceLimitiKaydet(veri.butceLimiti);
+    }
+
+    return {
+      abonelikSayisi: yeniAbonelikler.length,
+      taksitSayisi: yeniTaksitler.length,
+    };
   };
 
   const sil = (id: string) =>
@@ -604,6 +725,7 @@ export function SubsProvider({ children }: { children: ReactNode }) {
         butceLimiti,
         ekle,
         guncelle,
+        dondurDegistir,
         sil,
         kaliciSil,
         taksitEkle,
@@ -612,6 +734,7 @@ export function SubsProvider({ children }: { children: ReactNode }) {
         taksitKaliciSil,
         profilAdiKaydet,
         butceLimitiKaydet,
+        yedektenYukle,
       }}
     >
       {children}
@@ -639,23 +762,62 @@ export function denemeDurumu(
   return { aktif: true, kalanGun: farkGun, bitisTarihi: bitis };
 }
 
+export function kisiBasiFaturaTutari(
+  abonelik: Pick<Abonelik, "tutar"> & { ortakSayisi?: number },
+) {
+  const kisi =
+    typeof abonelik.ortakSayisi === "number" && abonelik.ortakSayisi >= 2
+      ? abonelik.ortakSayisi
+      : 1;
+  return abonelik.tutar / kisi;
+}
+
+export function fiyatDegisimBilgisi(
+  abonelik: Pick<Abonelik, "tutar"> & { oncekiTutar?: number },
+) {
+  const onceki = abonelik.oncekiTutar;
+  if (
+    typeof onceki !== "number" ||
+    !Number.isFinite(onceki) ||
+    onceki <= 0 ||
+    Math.abs(abonelik.tutar - onceki) < 0.01
+  ) {
+    return null;
+  }
+  const fark = abonelik.tutar - onceki;
+  const yuzde = Math.round((fark / onceki) * 100);
+  if (yuzde === 0) return null;
+  return {
+    onceki,
+    fark,
+    yuzde,
+    arttiMi: fark > 0,
+  };
+}
+
 export function aylikTutar(
   abonelik: Pick<Abonelik, "tutar" | "periyot" | "denemeBitisTarihi"> & {
     birim?: ParaBirimi;
+    ortakSayisi?: number;
+    donduruldu?: boolean;
   },
   hedefAy?: Date,
   hedefBirim?: ParaBirimi,
   kurlar: KurTablosu = VARSAYILAN_KURLAR,
 ) {
+  const kontrolAyi = hedefAy ?? new Date();
+  if (abonelik.donduruldu && ayIndeksi(kontrolAyi) >= ayIndeksi(new Date())) {
+    return 0;
+  }
   if (abonelik.denemeBitisTarihi && Number.isFinite(abonelik.denemeBitisTarihi)) {
     const bitis = new Date(abonelik.denemeBitisTarihi);
-    const kontrolAyi = hedefAy ?? new Date();
     // Seçili ayın tamamı ücretsiz deneme bitiş ayından önceyse o ay ödeme çekilmez (0)
     if (ayIndeksi(kontrolAyi) < ayIndeksi(bitis)) {
       return 0;
     }
   }
-  const hamAylik = abonelik.periyot === "yillik" ? abonelik.tutar / 12 : abonelik.tutar;
+  const payTutar = kisiBasiFaturaTutari(abonelik);
+  const hamAylik = abonelik.periyot === "yillik" ? payTutar / 12 : payTutar;
   const kaynakBirim = abonelik.birim ?? "TRY";
   if (!hedefBirim || kaynakBirim === hedefBirim) return hamAylik;
   return tutarCevir(hamAylik, kaynakBirim, hedefBirim, kurlar);
@@ -836,18 +998,20 @@ export function yillikTahmin(
 ) {
   const buAy = ayIndeksi(new Date());
   return liste.reduce((toplam, abonelik) => {
+    if (abonelik.donduruldu) return toplam;
     let aktifAy = 12;
     if (!abonelik.suresiz) {
       const baslangicAy = ayIndeksi(new Date(abonelikBaslangici(abonelik)));
       const bitisAyHaric = baslangicAy + abonelikSuresi(abonelik);
       aktifAy = Math.min(Math.max(bitisAyHaric - Math.max(baslangicAy, buAy), 0), 12);
     }
+    const payTutar = kisiBasiFaturaTutari(abonelik);
     const hamYillik =
       abonelik.periyot === "yillik"
         ? aktifAy === 12
-          ? abonelik.tutar
-          : (abonelik.tutar / 12) * aktifAy
-        : abonelik.tutar * aktifAy;
+          ? payTutar
+          : (payTutar / 12) * aktifAy
+        : payTutar * aktifAy;
     const cevrilmis = tutarCevir(
       hamYillik,
       abonelik.birim ?? "TRY",

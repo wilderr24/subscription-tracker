@@ -11,6 +11,7 @@ import { AYLAR_AD, kartAdiCevir, planAdiCevir, useDil } from "../lib/dil";
 import { ParaBirimi, useKur } from "../lib/kur";
 import {
   Abonelik,
+  kisiBasiFaturaTutari,
   para,
   Taksit,
   taksitDurumu,
@@ -83,6 +84,14 @@ export default function AcilirOdemeTakvimi({
     };
 
     abonelikler.forEach((ab) => {
+      if (ab.donduruldu) return;
+      const payTutar = kisiBasiFaturaTutari(ab);
+      const ortakNot =
+        (ab.ortakSayisi ?? 1) >= 2
+          ? en
+            ? ` · 1/${ab.ortakSayisi} share`
+            : ` · 1/${ab.ortakSayisi} pay`
+          : "";
       // Deneme bitişi bu aydaysa o günü işaretle
       if (ab.denemeBitisTarihi && Number.isFinite(ab.denemeBitisTarihi)) {
         const bitis = new Date(ab.denemeBitisTarihi);
@@ -92,8 +101,10 @@ export default function AcilirOdemeTakvimi({
             tur: "abonelik",
             denemeBitis: true,
             ad: ab.ad,
-            alt: en ? "Free trial ends · First charge" : "Deneme bitişi · İlk çekim",
-            tutar: ab.tutar,
+            alt:
+              (en ? "Free trial ends · First charge" : "Deneme bitişi · İlk çekim") +
+              ortakNot,
+            tutar: payTutar,
             birim: ab.birim,
             renk: "#F59E0B",
             gorsel: ab.gorsel,
@@ -118,8 +129,8 @@ export default function AcilirOdemeTakvimi({
         tur: "abonelik",
         denemeBitis: false,
         ad: ab.ad,
-        alt: planAdiCevir(ab.plan, dil),
-        tutar: ab.tutar,
+        alt: planAdiCevir(ab.plan, dil) + ortakNot,
+        tutar: payTutar,
         birim: ab.birim,
         renk: ab.renk,
         gorsel: ab.gorsel,

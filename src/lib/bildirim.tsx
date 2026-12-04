@@ -3,7 +3,14 @@ import * as Notifications from "expo-notifications";
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { DilKodu, kartAdiCevir, planAdiCevir, useDil } from "./dil";
-import { abonelikBuAyda, para, taksitBuAyda, taksitDurumu, useSubs } from "./store";
+import {
+  abonelikBuAyda,
+  kisiBasiFaturaTutari,
+  para,
+  taksitBuAyda,
+  taksitDurumu,
+  useSubs,
+} from "./store";
 
 export type BildirimAyarlari = {
   acik: boolean;
@@ -141,7 +148,14 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
         const adaylar: { tarih: Date; baslik: string; govde: string }[] = [];
 
         for (const abonelik of tumKayitlar) {
-          if (abonelik.silinmeTarihi) continue;
+          if (abonelik.silinmeTarihi || abonelik.donduruldu) continue;
+          const payTutar = kisiBasiFaturaTutari(abonelik);
+          const ortakEk =
+            (abonelik.ortakSayisi ?? 1) >= 2
+              ? dil === "en"
+                ? ` · 1/${abonelik.ortakSayisi} share`
+                : ` · 1/${abonelik.ortakSayisi} payın`
+              : "";
 
           // Ücretsiz deneme bitişi için özel iptal/çekim uyarıları (2 gün ve 1 gün önce + bitiş günü)
           if (abonelik.denemeBitisTarihi && Number.isFinite(abonelik.denemeBitisTarihi)) {
@@ -165,8 +179,8 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
                     : `⏳ ${abonelik.ad} denemesi ${gunEtiketi(gOnce, dil)} bitiyor`,
                 govde:
                   dil === "en"
-                    ? `Cancel before renewal if you don't want to be charged ${para(abonelik.tutar, abonelik.birim)}.`
-                    : `Devam etmeyeceksen ${para(abonelik.tutar, abonelik.birim)} çekilmeden iptal etmeyi unutma.`,
+                    ? `Cancel before renewal if you don't want to be charged ${para(payTutar, abonelik.birim)}.`
+                    : `Devam etmeyeceksen ${para(payTutar, abonelik.birim)} çekilmeden iptal etmeyi unutma.`,
               });
             }
           }
@@ -217,7 +231,7 @@ export function BildirimProvider({ children }: { children: ReactNode }) {
                 dil === "en"
                   ? `${abonelik.ad} payment ${gunEtiketi(ayarlar.gunOnce, dil)}`
                   : `${abonelik.ad} ödemesi ${gunEtiketi(ayarlar.gunOnce, dil)}`,
-              govde: `${para(abonelik.tutar, abonelik.birim)} (${periyotEtiketi}) · ${planAdiCevir(abonelik.plan, dil)}`,
+              govde: `${para(payTutar, abonelik.birim)} (${periyotEtiketi})${ortakEk} · ${planAdiCevir(abonelik.plan, dil)}`,
             });
           }
         }

@@ -18,7 +18,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import AcilirOdemeTakvimi from "../../components/acilir-takvim";
 import { YumusakRenkKatmani } from "../../components/tema-animasyon";
-import { AYLAR_AD, AYLAR_KISA_AD, DilKodu, kategoriCevir, useDil } from "../../lib/dil";
+import {
+  AYLAR_AD,
+  AYLAR_KISA_AD,
+  DilKodu,
+  kartAdiCevir,
+  kategoriCevir,
+  useDil,
+} from "../../lib/dil";
 import { useKur } from "../../lib/kur";
 import {
   abonelikBuAyda,
@@ -238,6 +245,34 @@ export default function Harcamalar() {
   });
 
   const sirali = Object.entries(gruplar).sort((a, b) => b[1].tutar - a[1].tutar);
+
+  const kartGruplari: Record<string, { tutar: number; adet: number }> = {};
+  let kartTanimliSayisi = 0;
+  aydakiAbonelikler.forEach((abonelik) => {
+    const buAyDeger = aylikTutar(abonelik, seciliAy, anaBirim, kurlar);
+    if (buAyDeger <= 0 && abonelik.donduruldu) return;
+    const hamKart = abonelik.kartAdi?.trim();
+    if (hamKart) kartTanimliSayisi++;
+    const anahtar = hamKart || "Kart belirtilmedi";
+    const mevcut = kartGruplari[anahtar] ?? { tutar: 0, adet: 0 };
+    kartGruplari[anahtar] = {
+      tutar: mevcut.tutar + buAyDeger,
+      adet: mevcut.adet + 1,
+    };
+  });
+  aydakiTaksitler.forEach((taksit) => {
+    kartTanimliSayisi++;
+    const anahtar = taksit.kartAdi?.trim() || "Kredi Kartı";
+    const mevcut = kartGruplari[anahtar] ?? { tutar: 0, adet: 0 };
+    kartGruplari[anahtar] = {
+      tutar: mevcut.tutar + cevir(taksit.aylikTutar, taksit.birim),
+      adet: mevcut.adet + 1,
+    };
+  });
+  const siraliKartlar =
+    kartTanimliSayisi > 0
+      ? Object.entries(kartGruplari).sort((a, b) => b[1].tutar - a[1].tutar)
+      : [];
   const ayAdi = seciliAy.toLocaleDateString(yerelKod, { month: "long", year: "numeric" });
   const tema = mevsimTemasi(seciliAyNo, dil, koyuMu);
 
@@ -523,6 +558,48 @@ export default function Harcamalar() {
             </View>
           </View>
         </CamPanel>
+
+        {siraliKartlar.length > 0 && (
+          <>
+            <Text style={s.bolum}>
+              {en ? "By Card & Account" : "Kart & Hesap Özeti"}
+            </Text>
+            {siraliKartlar.map(([kartAd, veri]) => {
+              const oran = toplam ? veri.tutar / toplam : 0;
+              const yuzde = Math.round(oran * 100);
+              return (
+                <CamPanel koyuMu={koyuMu} key={`kart-${kartAd}`} style={s.kategoriCamKart}>
+                  <View style={s.kategoriUstSatir}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Ionicons name="card-outline" size={18} color={tema.ikincil} />
+                      <Text style={s.kat}>
+                        {kartAdiCevir(kartAd, dil)}{" "}
+                        <Text style={s.adetYazi}>({veri.adet})</Text>
+                      </Text>
+                    </View>
+                    <Text style={s.kat}>{para(veri.tutar, anaBirim)}</Text>
+                  </View>
+
+                  <View style={s.jelYatayArka}>
+                    <YumusakRenkKatmani
+                      renk={tema.ikincil}
+                      style={[s.jelYatayDolu, { width: `${Math.max(yuzde, 4)}%` }]}
+                    >
+                      <View pointerEvents="none" style={s.jelYatayUstIsik} />
+                    </YumusakRenkKatmani>
+                  </View>
+
+                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                    <Text style={s.oranMetin}>
+                      {en ? "Monthly card load" : "Bu ay bu karttan çekilecek pay"}
+                    </Text>
+                    <Text style={[s.oranDeger, { color: tema.vurguMetin }]}>%{yuzde}</Text>
+                  </View>
+                </CamPanel>
+              );
+            })}
+          </>
+        )}
 
         <Text style={s.bolum}>
           {en ? "Breakdown by Category" : "Kategoriye Göre Dağılım"}

@@ -1,13 +1,13 @@
 # Abonelik & Taksit Takip · Subscription & Installment Tracker
 
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK_58-000020?style=flat-square&logo=expo)](https://expo.dev)
-[![React Native](https://img.shields.io/badge/React_Native-0.86-61DAFB?style=flat-square&logo=react&logoColor=black)](https://reactnative.dev)
+[![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?style=flat-square&logo=react&logoColor=black)](https://reactnative.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 
-An **offline-first**, **bilingual (TR / EN)**, and **multi-currency (`₺ TRY`, `€ EUR`, `$ USD`, `£ GBP`)** personal finance mobile application built with **Expo Router** and **React Native** to track recurring digital subscriptions, free trials, and credit card / shopping installments from a single unified dashboard.
+An **offline-first**, **bilingual (TR / EN)**, and **multi-currency (`₺ TRY`, `€ EUR`, `$ USD`, `£ GBP`)** personal finance mobile application built with **Expo Router** and **React Native** to track recurring digital subscriptions, shared plans, free trials, and credit card / shopping installments from a single unified dashboard.
 
-Dijital aboneliklerini, ücretsiz deneme sürelerini ve kredi kartı / alışveriş taksitlerini tek ekrandan takip etmeni sağlayan; çevrimdışı öncelikli, çift dilli (**Türkçe & English**) ve çoklu para birimi (**`₺ TRY`**, **`€ EUR`**, **`$ USD`**, **`£ GBP`**) destekli mobil finans uygulaması.
+Dijital aboneliklerini, ortak (bölüşülen) planlarını, ücretsiz deneme sürelerini ve kredi kartı / alışveriş taksitlerini tek ekrandan takip etmeni sağlayan; çevrimdışı öncelikli, çift dilli (**Türkçe & English**) ve çoklu para birimi (**`₺ TRY`**, **`€ EUR`**, **`$ USD`**, **`£ GBP`**) destekli mobil finans uygulaması.
 
 ---
 
@@ -15,21 +15,25 @@ Dijital aboneliklerini, ücretsiz deneme sürelerini ve kredi kartı / alışver
 
 - **💱 Multi-Currency & Live FX Engine (Çoklu Para Birimi):**
   - Record each subscription or installment in **`₺ TRY`**, **`€ EUR`**, **`$ USD`**, or **`£ GBP`** independently.
-  - Choose your global **Display Currency** in Settings — dashboard totals, 12-month analytics, calendar day sums, and monthly caps convert automatically via live cached exchange rates (`src/lib/kur.tsx`), while individual cards preserve their native billing currency alongside an `≈` live equivalent.
-- **🌍 Bilingual Interface (Türkçe & English):**
-  - Instant runtime switching between **Türkçe** and **English** across all screens, category labels, catalog plan names, and scheduled local notifications (`src/lib/dil.tsx`).
-- **🌙 Light, Dark & System Themes + Smoked Liquid Glass:**
-  - Deep midnight-slate **Dark Mode**, crisp **Light Mode**, and automatic **System** appearance (`src/lib/tema.tsx`), paired with a seasonal **Liquid Glass / Smoked Glass** aesthetic in the Expenses analytics view.
-- **🎁 Free Trial Tracking & Cancellation Alerts (Ücretsiz Deneme Takibi):**
-  - Mark subscriptions on a free trial (`7d`, `14d`, `30d`, or custom days). Excludes pre-billing months from expense totals and schedules dedicated **2-day, 1-day, and same-day** trial-expiration warnings before the first charge hits.
-- **📅 Pull-Down Interactive Payment Calendar (Açılır Ödeme Takvimi):**
-  - Tucked neatly beneath a sleek pull-bar inside Expenses (`src/components/acilir-takvim.tsx`) — tap the bar to slide open a monthly grid with color-coded payment & trial-end dots and per-day itemized breakdowns.
-- **🎯 Monthly Fixed Payment Limit (Aylık Sabit Ödeme Limiti):**
-  - Optional monthly spending cap in Settings with proportional FX conversion and a color-coded (green / amber / red) capacity bar on the Home dashboard.
-- **💳 Credit Card & Shopping Installments (`Taksitler`):**
-  - Compute plans either from total purchase price or monthly installment, account for already-paid months, filter by card/bank, and monitor remaining balance with 60/120fps category-themed transitions.
+  - Choose your global **Display Currency** in Settings — dashboard totals, 12-month analytics, card statements, calendar day sums, and monthly caps convert automatically via live cached exchange rates (`src/lib/kur.tsx`), while individual cards preserve their native billing currency alongside an `≈` live equivalent.
+- **👥 Shared / Split Subscriptions (Ortak & Bölüşülen Abonelikler):**
+  - Split family or roommate plans across `2–20` people — calculates only **your personal share** (`1/N`) across monthly/yearly totals and notifications while tracking total savings.
+- **⏸️ Pause / Freeze Subscriptions (Abonelik Dondurma):**
+  - Temporarily pause seasonal or unused subscriptions with one tap without losing historical expense records, excluding paused months from totals and reminders until resumed.
+- **💳 Card & Account Statement Breakdown (Kart & Hesap Özeti):**
+  - Link subscriptions and installments to specific credit cards or accounts (`World`, `Bonus`, `Enpara`, `N26`, `Wise`, etc.) to preview exact monthly load per card in Expenses.
+- **💡 Smart Insights & Price Hike Watch (Akıllı İçgörüler & Zam Takibi):**
+  - Automatically tracks percentage price changes (`+25%`) when updating plans and surfaces personalized savings insights (shared savings, annual switch estimates, upcoming installment payoffs).
+- **🔐 Biometric App Lock (Parmak İzi & Face ID Kilidi):**
+  - Optional biometric/device-PIN lock (`expo-local-authentication`) on launch and when returning from the background (`src/lib/kilit.tsx`).
+- **📦 JSON Backup / Restore & Excel CSV Export (Yedekleme ve CSV Çıktısı):**
+  - One-tap full JSON backup & restore (`expo-file-system` + `expo-document-picker` + `expo-sharing`) plus UTF-8 BOM formatted CSV spreadsheet export compatible with Excel and Google Sheets (`src/lib/yedek.ts`).
+- **🎁 Free Trial Tracking & Pull-Down Payment Calendar:**
+  - Dedicated `2d / 1d / 0d` trial-expiration alerts before first billing, plus a sleek Reanimated pull-down monthly calendar (`src/components/acilir-takvim.tsx`) inside the Liquid Glass / Smoked Glass Expenses view.
+- **🌍 Bilingual UI & Adaptive Themes:**
+  - Instant **Türkçe / English** switching (`src/lib/dil.tsx`) and **Light / Dark / System** themes (`src/lib/tema.tsx`).
 - **🤖 Automated Catalog Price Checker (GitHub Actions):**
-  - Weekly scheduled workflow (`.github/workflows/fiyat-guncelle.yml` + `scripts/fiyat-guncelle.mjs`) inspects official pricing pages & live FX rates, applies outlier protection guards, and opens an automated Pull Request when prices change.
+  - Weekly scheduled workflow (`.github/workflows/fiyat-guncelle.yml` + `scripts/fiyat-guncelle.mjs`) inspects official pricing pages & FX rates with outlier guards and opens an automated Pull Request.
 
 ---
 
@@ -46,30 +50,33 @@ abonelik-takip/
 └── src/
     ├── app/                     # Expo Router file-based navigation
     │   ├── (tabs)/
-    │   │   ├── index.tsx        # Home Dashboard (summary, budget bar, cashflow, upcoming)
+    │   │   ├── index.tsx        # Home Dashboard (summary, budget bar, insights, cashflow)
     │   │   ├── taksitler.tsx    # Installments tracker & debt payoff progress
-    │   │   ├── harcamalar.tsx   # Seasonal Liquid Glass analytics & 12-month chart
+    │   │   ├── harcamalar.tsx   # Liquid Glass analytics, 12-mo chart & card breakdown
     │   │   ├── guncel.tsx       # 30+ service catalog with online sync
-    │   │   └── ayarlar.tsx      # Theme, language, main currency, budget cap & reminders
+    │   │   └── ayarlar.tsx      # Theme, language, currency, biometrics, backup & reminders
     │   ├── ekle.tsx             # Add subscription from catalog modal
-    │   ├── duzenle.tsx          # Edit / archive / delete subscription modal
+    │   ├── duzenle.tsx          # Edit / pause / archive / delete subscription modal
     │   ├── ozel.tsx             # Custom subscription with photo picker modal
     │   ├── taksit-ekle.tsx      # Add & edit installment modal
     │   └── _layout.tsx          # Root Stack & context provider tree
     ├── components/
     │   ├── acilir-takvim.tsx    # Reanimated pull-down monthly payment calendar
     │   ├── karsilama.tsx        # First-launch onboarding screen
+    │   ├── kilit-ekrani.tsx     # Biometric Face ID / Fingerprint lock screen
     │   ├── logo.tsx             # Brand avatar & custom image renderer
-    │   ├── odeme-alanlari.tsx   # Reusable currency, billing cycle, trial & term inputs
+    │   ├── odeme-alanlari.tsx   # Reusable currency, split, card, pause, trial & term inputs
     │   └── tema-animasyon.tsx   # GPU-accelerated opacity crossfade layer (Reanimated)
     └── lib/
         ├── bildirim.tsx         # Local notification scheduler (payments + trial alerts)
         ├── dil.tsx              # TR / EN localization context & helpers
         ├── fiyatlar.tsx         # Offline-first catalog sync & AsyncStorage cache
         ├── katalog.ts           # Bundled fallback service catalog
+        ├── kilit.tsx            # Biometric app lock state & background re-lock provider
         ├── kur.tsx              # Multi-currency FX engine (TRY, EUR, USD, GBP)
-        ├── store.tsx            # Subscriptions, installments & budget state management
-        └── tema.tsx             # Light / Dark / System palette provider
+        ├── store.tsx            # Subscriptions, installments, split & price-watch store
+        ├── tema.tsx             # Light / Dark / System palette provider
+        └── yedek.ts             # JSON backup/restore & UTF-8 BOM CSV spreadsheet exporter
 ```
 
 ---
@@ -115,7 +122,10 @@ npx tsc --noEmit
 - [x] Pull-down interactive monthly payment calendar
 - [x] Monthly fixed payment limit & capacity bar
 - [x] Multi-currency support (**`₺ TRY`**, **`€ EUR`**, **`$ USD`**, **`£ GBP`**) with live FX conversion
-- [ ] Encrypted JSON / CSV backup & export
+- [x] Shared / split subscriptions (`1/N` personal share) & pause/freeze mode
+- [x] Per-card monthly statement breakdown & smart price-hike insights
+- [x] Biometric App Lock (Face ID / Fingerprint)
+- [x] JSON backup/restore & CSV/Excel export
 
 ---
 

@@ -18,8 +18,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   DenemeSuresiAlani,
+  OdemeKartiSecici,
   OdemeTarihiAlanlari,
   odemeVeSureDogrula,
+  OrtakPaylasimAlani,
   ParaBirimiSecici,
   PeriyotSecici,
   SureAlanlari,
@@ -52,6 +54,9 @@ export default function Ozel() {
   const [kategori, setKategori] = useState("Diğer");
   const [denemeAcik, setDenemeAcik] = useState(false);
   const [denemeGun, setDenemeGun] = useState("7");
+  const [ortakAcik, setOrtakAcik] = useState(false);
+  const [ortakSayisi, setOrtakSayisi] = useState("2");
+  const [kartAdi, setKartAdi] = useState("");
 
   function denemeGunGuncelle(yeniGunStr: string) {
     setDenemeGun(yeniGunStr);
@@ -115,6 +120,8 @@ export default function Ozel() {
       dil,
       denemeAcik,
       denemeGun,
+      ortakAcik,
+      ortakSayisi,
     );
     if (!dogrulanan) return;
 
@@ -123,6 +130,8 @@ export default function Ozel() {
       plan: plan.trim() || "Özel",
       tutar,
       birim,
+      ortakSayisi: dogrulanan.ortakSayisi,
+      kartAdi: kartAdi.trim() || undefined,
       periyot,
       suresiz,
       kalanAy: dogrulanan.kalanAy,
@@ -259,6 +268,16 @@ export default function Ozel() {
             </View>
           )}
 
+          <OrtakPaylasimAlani
+            ortakAcik={ortakAcik}
+            onOrtakAcikDegistir={setOrtakAcik}
+            kisiSayisi={ortakSayisi}
+            onKisiSayisiDegistir={setOrtakSayisi}
+            toplamTutar={Number.isFinite(girilenTutar) ? girilenTutar : 0}
+            birim={birim}
+            periyot={periyot}
+          />
+
           <DenemeSuresiAlani
             acik={denemeAcik}
             onAcikDegistir={(yeni) => {
@@ -268,6 +287,8 @@ export default function Ozel() {
             kalanGun={denemeGun}
             onKalanGunDegistir={denemeGunGuncelle}
           />
+
+          <OdemeKartiSecici deger={kartAdi} onDegistir={setKartAdi} />
 
           <OdemeTarihiAlanlari
             periyot={periyot}

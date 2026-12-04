@@ -88,7 +88,7 @@ const MIN_GECERLI_FIYAT = 15;
 const MAX_GECERLI_FIYAT = 50000;
 const MIN_ORAN = 0.5; // Eski fiyatın %50'sinden düşükse reddet (kampanya/GB rakamı karışıklığını önler)
 const MAX_ORAN = 2.2; // Eski fiyatın 2.2 katından yüksekse reddet (yıllık fiyat karışıklığını önler)
-const MIN_KUR_DEGISIM_ORANI = 0.01; // Kur en az %1 değişmediyse dövizli fiyatları gereksiz oynatma
+const MIN_KUR_DEGISIM_ORANI = 0.001; // Kur en az %0.1 değiştiğinde dövizli fiyatları güncelle
 
 const AYLAR_TR = [
   "Ocak",
@@ -471,7 +471,8 @@ async function calistir() {
     }
   }
 
-  if (degisiklikler.length === 0) {
+  const kurNotuDegisti = yeniVeri.not !== mevcutVeri.not;
+  if (degisiklikler.length === 0 && !kurNotuDegisti) {
     console.log("✅ Fiyatlarda anlamlı bir değişiklik tespit edilmedi.");
     if (reddedilenler.length > 0) {
       console.log(`🛡️ Sapma koruması ${reddedilenler.length} şüpheli değeri engelledi.`);

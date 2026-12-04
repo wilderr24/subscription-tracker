@@ -18,8 +18,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Logo from "../components/logo";
 import {
   DenemeSuresiAlani,
+  DondurmaAlani,
+  OdemeKartiSecici,
   OdemeTarihiAlanlari,
   odemeVeSureDogrula,
+  OrtakPaylasimAlani,
   ParaBirimiSecici,
   PeriyotSecici,
   SureAlanlari,
@@ -31,6 +34,7 @@ import { BIRIM_SEMBOL, ParaBirimi, useKur } from "../lib/kur";
 import {
   Abonelik,
   denemeDurumu,
+  fiyatDegisimBilgisi,
   kalanAySayisi,
   OdemePeriyodu,
   para,
@@ -77,6 +81,12 @@ export default function Duzenle() {
     const d = denemeDurumu(mevcut);
     return d.aktif ? String(Math.max(1, d.kalanGun)) : "7";
   });
+  const [ortakAcik, setOrtakAcik] = useState(() => (mevcut?.ortakSayisi ?? 1) >= 2);
+  const [ortakSayisi, setOrtakSayisi] = useState(() =>
+    String(Math.max(2, mevcut?.ortakSayisi ?? 2)),
+  );
+  const [kartAdi, setKartAdi] = useState(mevcut?.kartAdi ?? "");
+  const [donduruldu, setDonduruldu] = useState(Boolean(mevcut?.donduruldu));
 
   useEffect(() => {
     if (!mevcut || baslangicKayit?.id === mevcut.id) return;
@@ -96,6 +106,10 @@ export default function Duzenle() {
     const d = denemeDurumu(mevcut);
     setDenemeAcik(d.aktif);
     setDenemeGun(d.aktif ? String(Math.max(1, d.kalanGun)) : "7");
+    setOrtakAcik((mevcut.ortakSayisi ?? 1) >= 2);
+    setOrtakSayisi(String(Math.max(2, mevcut.ortakSayisi ?? 2)));
+    setKartAdi(mevcut.kartAdi ?? "");
+    setDonduruldu(Boolean(mevcut.donduruldu));
   }, [mevcut, baslangicKayit?.id]);
 
   const hedefKayit = mevcut ?? baslangicKayit;
@@ -187,6 +201,8 @@ export default function Duzenle() {
       dil,
       denemeAcik,
       denemeGun,
+      ortakAcik,
+      ortakSayisi,
     );
     if (!dogrulanan) return;
 
@@ -195,6 +211,9 @@ export default function Duzenle() {
       plan: plan.trim() || (en ? "Standard" : "Standart"),
       tutar,
       birim,
+      ortakSayisi: dogrulanan.ortakSayisi,
+      kartAdi: kartAdi.trim() || undefined,
+      donduruldu,
       periyot,
       suresiz,
       kalanAy: dogrulanan.kalanAy,
@@ -371,12 +390,58 @@ export default function Duzenle() {
             </View>
           )}
 
+          {(() => {
+            const degisim = fiyatDegisimBilgisi(hedefKayit);
+            if (!degisim) return null;
+            return (
+              <View
+                style={[
+                  s.karsilikKutu,
+                  {
+                    marginTop: 8,
+                    backgroundColor: degisim.arttiMi ? R.turuncuAcik : R.yesilAcik,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={degisim.arttiMi ? "trending-up" : "trending-down"}
+                  size={16}
+                  color={degisim.arttiMi ? R.turuncu : R.yesil}
+                />
+                <Text
+                  style={[
+                    s.karsilikYazi,
+                    { color: degisim.arttiMi ? R.turuncu : R.yesil },
+                  ]}
+                >
+                  {en
+                    ? `Previous price: ${para(degisim.onceki, hedefKayit.birim)} (${degisim.arttiMi ? "+" : ""}${degisim.yuzde}%)`
+                    : `Önceki fiyat: ${para(degisim.onceki, hedefKayit.birim)} (${degisim.arttiMi ? "+" : ""}%${degisim.yuzde} değişim)`}
+                </Text>
+              </View>
+            );
+          })()}
+
+          <DondurmaAlani donduruldu={donduruldu} onDegistir={setDonduruldu} />
+
+          <OrtakPaylasimAlani
+            ortakAcik={ortakAcik}
+            onOrtakAcikDegistir={setOrtakAcik}
+            kisiSayisi={ortakSayisi}
+            onKisiSayisiDegistir={setOrtakSayisi}
+            toplamTutar={Number.isFinite(girilenTutar) ? girilenTutar : 0}
+            birim={birim}
+            periyot={periyot}
+          />
+
           <DenemeSuresiAlani
             acik={denemeAcik}
             onAcikDegistir={setDenemeAcik}
             kalanGun={denemeGun}
             onKalanGunDegistir={setDenemeGun}
           />
+
+          <OdemeKartiSecici deger={kartAdi} onDegistir={setKartAdi} />
 
           <OdemeTarihiAlanlari
             periyot={periyot}

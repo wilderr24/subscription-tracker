@@ -27,8 +27,10 @@ import {
   Abonelik,
   aylikTutar,
   denemeDurumu,
+  fiyatDegisimBilgisi,
   kalanEtiket,
   kalanGun,
+  kisiBasiFaturaTutari,
   para,
   sureEtiketi,
   Taksit,
@@ -62,26 +64,41 @@ function gunSelami(dil: DilKodu) {
 function abonelikAltMetni(abonelik: Abonelik, dil: DilKodu) {
   const deneme = denemeDurumu(abonelik);
   const planMetni = planAdiCevir(abonelik.plan, dil);
+  const payTutar = kisiBasiFaturaTutari(abonelik);
+  const ortakEk =
+    (abonelik.ortakSayisi ?? 1) >= 2
+      ? dil === "en"
+        ? ` · 👥 1/${abonelik.ortakSayisi} (${para(abonelik.tutar, abonelik.birim)})`
+        : ` · 👥 1/${abonelik.ortakSayisi} (${para(abonelik.tutar, abonelik.birim)})`
+      : "";
+  const kartEk = abonelik.kartAdi ? ` · ${kartAdiCevir(abonelik.kartAdi, dil)}` : "";
+
+  if (abonelik.donduruldu) {
+    return dil === "en"
+      ? `${planMetni}${ortakEk}${kartEk} · Paused`
+      : `${planMetni}${ortakEk}${kartEk} · Donduruldu`;
+  }
   if (deneme.aktif) {
     return dil === "en"
-      ? `${planMetni} · Free Trial · Then ${para(abonelik.tutar, abonelik.birim)}`
-      : `${planMetni} · Ücretsiz Deneme · Sonra ${para(abonelik.tutar, abonelik.birim)}`;
+      ? `${planMetni} · Free Trial · Then ${para(payTutar, abonelik.birim)}${ortakEk}`
+      : `${planMetni} · Ücretsiz Deneme · Sonra ${para(payTutar, abonelik.birim)}${ortakEk}`;
   }
   const sure = sureEtiketi(abonelik, new Date(), dil);
   if (abonelik.periyot === "yillik") {
     const ayAdi =
       AYLAR_KISA_AD[dil][abonelik.odemeAyi ?? new Date(abonelik.baslangicTarihi).getMonth()];
     return dil === "en"
-      ? `${planMetni} · Yearly (${ayAdi} ${abonelik.odemeGunu}) · ${sure}`
-      : `${planMetni} · Yıllık (${abonelik.odemeGunu} ${ayAdi}) · ${sure}`;
+      ? `${planMetni}${ortakEk}${kartEk} · Yearly (${ayAdi} ${abonelik.odemeGunu}) · ${sure}`
+      : `${planMetni}${ortakEk}${kartEk} · Yıllık (${abonelik.odemeGunu} ${ayAdi}) · ${sure}`;
   }
-  return `${planMetni} · ${sure}`;
+  return `${planMetni}${ortakEk}${kartEk} · ${sure}`;
 }
 
 export default function AnaSayfa() {
   const {
     liste,
     aktifTaksitler,
+    dondurDegistir,
     sil,
     kaliciSil,
     taksitSil,
@@ -127,7 +144,9 @@ export default function AnaSayfa() {
   let buAyBekleyenTutar = 0;
 
   liste.forEach((a) => {
-    const tutarAna = cevir(a.tutar, a.birim);
+    if (a.donduruldu) return;
+    const payFatura = kisiBasiFaturaTutari(a);
+    const tutarAna = cevir(payFatura, a.birim);
     if (a.denemeBitisTarihi && Number.isFinite(a.denemeBitisTarihi)) {
       const bitis = new Date(a.denemeBitisTarihi);
       if (bitis.getFullYear() !== simdi.getFullYear() || bitis.getMonth() !== buAyNo) {
@@ -161,7 +180,7 @@ export default function AnaSayfa() {
     ...liste.map((veri): BirlesikKalem => ({
       tur: "abonelik",
       id: `a-${veri.id}`,
-      kalan: kalanGun(veri),
+      kalan: veri.donduruldu ? 9999 : kalanGun(veri),
       veri,
     })),
     ...aktifTaksitler.map((veri): BirlesikKalem => ({
@@ -172,24 +191,124 @@ export default function AnaSayfa() {
     })),
   ].sort((a, b) => a.kalan - b.kalan);
 
+  const aktifBirlesik = birlesikTumu.filter(
+    (k) => !(k.tur === "abonelik" && k.veri.donduruldu),
+  );
+
   const gosterilenListe = birlesikTumu.filter((k) =>
     filtre === "tumu" ? true : k.tur === filtre,
   );
 
-  const yaklasanlar = birlesikTumu.slice(0, 6);
-  const yediGunIcindeSayisi = birlesikTumu.filter((k) => k.kalan <= 7).length;
+  const yaklasanlar = aktifBirlesik.slice(0, 6);
+  const yediGunIcindeSayisi = aktifBirlesik.filter((k) => k.kalan <= 7).length;
+
+  // Akıllı Tasarruf & Zam İçgörüleri (Smart Insights)
+  const akilliIcgoruler = useMemo(() => {
+    const ipuclari: {
+      id: string;
+      ikon: "people" | "trending-up" | "sparkles" | "bulb-outline" | "pie-chart-outline";
+      renk: string;
+      arka: string;
+      metin: string;
+    }[] = [];
+
+    // 1. Ortak abonelik tasarrufu
+    const ortakTasarrufAylik = liste.reduce((t, a) => {
+      if (a.donduruldu || (a.ortakSayisi ?? 1) < 2) return t;
+      const tamAylik = a.periyot === "yillik" ? a.tutar / 12 : a.tutar;
+      const payAylik = aylikTutar(a);
+      return t + cevir(Math.max(0, tamAylik - payAylik), a.birim);
+    }, 0);
+    if (ortakTasarrufAylik > 0) {
+      ipuclari.push({
+        id: "ortak",
+        ikon: "people",
+        renk: R.mavi,
+        arka: R.maviAcik,
+        metin: en
+          ? `Shared plans save you ${para(ortakTasarrufAylik, anaBirim)} every month.`
+          : `Ortak kullandığın abonelikler sayesinde ayda ${para(ortakTasarrufAylik, anaBirim)} tasarruf ediyorsun.`,
+      });
+    }
+
+    // 2. Son fiyat artışı (zam) uyarısı
+    const zamlanan = liste.find((a) => !a.donduruldu && fiyatDegisimBilgisi(a)?.arttiMi);
+    if (zamlanan) {
+      const deg = fiyatDegisimBilgisi(zamlanan)!;
+      ipuclari.push({
+        id: "zam",
+        ikon: "trending-up",
+        renk: R.turuncu,
+        arka: R.turuncuAcik,
+        metin: en
+          ? `${zamlanan.ad} increased by +${deg.yuzde}% (${para(deg.onceki, zamlanan.birim)} → ${para(zamlanan.tutar, zamlanan.birim)}).`
+          : `${zamlanan.ad} son güncellemede +%${deg.yuzde} zamlandı (${para(deg.onceki, zamlanan.birim)} → ${para(zamlanan.tutar, zamlanan.birim)}).`,
+      });
+    }
+
+    // 3. Bitmek üzere olan taksit rahatlaması
+    const bitenTaksit = aktifTaksitler.find((tk) => taksitDurumu(tk).kalanAdet <= 2);
+    if (bitenTaksit) {
+      const td = taksitDurumu(bitenTaksit);
+      const rahatlama = para(cevir(bitenTaksit.aylikTutar, bitenTaksit.birim), anaBirim);
+      ipuclari.push({
+        id: "taksit-bitis",
+        ikon: "sparkles",
+        renk: R.yesil,
+        arka: R.yesilAcik,
+        metin: en
+          ? `${bitenTaksit.ad} finishes in ${td.kalanAdet} mo — freeing up ${rahatlama}/mo in your budget.`
+          : `${bitenTaksit.ad} taksitinin bitmesine ${td.kalanAdet} ay kaldı; bitince ayda ${rahatlama} bütçen rahatlayacak.`,
+      });
+    }
+
+    // 4. Yıllık paket tasarruf potansiyeli
+    const aylikOdeyenler = liste.filter(
+      (a) => !a.donduruldu && !denemeDurumu(a).aktif && a.periyot === "aylik",
+    );
+    if (ipuclari.length < 3 && aylikOdeyenler.length >= 2) {
+      const yillikBaz = aylikOdeyenler.reduce(
+        (t, a) => t + aylikTutar(a, undefined, anaBirim, kurlar) * 12,
+        0,
+      );
+      const tahminiKazanc = yillikBaz * 0.16;
+      if (tahminiKazanc > 0) {
+        ipuclari.push({
+          id: "yillik-ipucu",
+          ikon: "bulb-outline",
+          renk: R.ana,
+          arka: R.anaAcik,
+          metin: en
+            ? `Switching ${aylikOdeyenler.length} monthly subs to annual plans could save ~${para(tahminiKazanc, anaBirim)}/yr (~16%).`
+            : `Aylık ödediğin ${aylikOdeyenler.length} aboneliği yıllık plana geçirirsen yılda ~${para(tahminiKazanc, anaBirim)} (~%16) kazanabilirsin.`,
+        });
+      }
+    }
+
+    return ipuclari.slice(0, 3);
+  }, [liste, aktifTaksitler, anaBirim, kurlar, cevir, R, en]);
   const populerServisler = POPULER_IDLER.map((id) =>
     katalog.find((srv) => srv.id === id),
   ).filter((srv): srv is NonNullable<typeof srv> => Boolean(srv));
 
-  function abonelikKaldirOnay(id: string, ad: string) {
+  function abonelikKaldirOnay(id: string, ad: string, dondurulduMu?: boolean) {
     Alert.alert(
-      en ? `Remove ${ad}?` : `${ad} kaldırılsın mı?`,
+      en ? `Manage ${ad}` : `${ad} aboneliği`,
       en
-        ? "Choose 'End' to preserve past expense history, or 'Delete all' if added by mistake."
-        : "Sonlandır dersen geçmiş aylardaki gider kaydın korunur. Yanlış eklediysen Tamamen sil'i seç.",
+        ? "Pause temporarily, End to preserve past expense history, or Delete all."
+        : "Geçici olarak dondurabilir, geçmişi korumak için Sonlandırabilir veya Tamamen silebilirsin.",
       [
         { text: en ? "Cancel" : "Vazgeç", style: "cancel" },
+        {
+          text: dondurulduMu
+            ? en
+              ? "Resume"
+              : "Devam ettir"
+            : en
+              ? "Pause"
+              : "Dondur",
+          onPress: () => dondurDegistir(id),
+        },
         { text: en ? "End" : "Sonlandır", onPress: () => sil(id) },
         { text: en ? "Delete all" : "Tamamen sil", style: "destructive", onPress: () => kaliciSil(id) },
       ],
@@ -253,8 +372,8 @@ export default function AnaSayfa() {
             <View style={s.aktifRozet}>
               <Text style={s.aktifRozetYazi}>
                 {en
-                  ? `${birlesikTumu.length} active`
-                  : `${birlesikTumu.length} aktif ödeme`}
+                  ? `${aktifBirlesik.length} active`
+                  : `${aktifBirlesik.length} aktif ödeme`}
               </Text>
             </View>
           </View>
@@ -448,6 +567,25 @@ export default function AnaSayfa() {
               </View>
             )}
 
+            {akilliIcgoruler.length > 0 && (
+              <View style={s.icgoruKart}>
+                <View style={s.icgoruBaslikSatir}>
+                  <Ionicons name="sparkles" size={16} color={R.ana} />
+                  <Text style={s.icgoruBaslik}>
+                    {en ? "Smart Insights & Price Watch" : "Akıllı İçgörüler & Zam Takibi"}
+                  </Text>
+                </View>
+                {akilliIcgoruler.map((ipucu) => (
+                  <View key={ipucu.id} style={s.icgoruSatir}>
+                    <View style={[s.icgoruIkonKutu, { backgroundColor: ipucu.arka }]}>
+                      <Ionicons name={ipucu.ikon} size={15} color={ipucu.renk} />
+                    </View>
+                    <Text style={s.icgoruMetin}>{ipucu.metin}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
             <View style={s.bolumSatir}>
               <Text style={s.bolum}>
                 {en ? "Upcoming Payments" : "Yaklaşan Ödemeler"}
@@ -526,7 +664,9 @@ export default function AnaSayfa() {
                             ? "Subscription"
                             : "Abonelik"}
                       </Text>
-                      <Text style={s.yaklasanTutar}>{para(ab.tutar, ab.birim)}</Text>
+                      <Text style={s.yaklasanTutar}>
+                        {para(kisiBasiFaturaTutari(ab), ab.birim)}
+                      </Text>
                     </Pressable>
                   );
                 }
@@ -634,27 +774,56 @@ export default function AnaSayfa() {
                 if (kalem.tur === "abonelik") {
                   const item = kalem.veri;
                   const deneme = denemeDurumu(item);
+                  const dondurulduMu = Boolean(item.donduruldu);
+                  const payTutar = kisiBasiFaturaTutari(item);
+                  const degisim = fiyatDegisimBilgisi(item);
                   return (
                     <Pressable
                       key={kalem.id}
                       onPress={() =>
                         router.push({ pathname: "/duzenle", params: { id: item.id } })
                       }
-                      onLongPress={() => abonelikKaldirOnay(item.id, item.ad)}
+                      onLongPress={() =>
+                        abonelikKaldirOnay(item.id, item.ad, dondurulduMu)
+                      }
                       style={({ pressed }) => [
                         s.listeKart,
+                        dondurulduMu && { opacity: 0.68 },
                         pressed && { transform: [{ scale: 0.98 }] },
                       ]}
                     >
                       <Logo ad={item.ad} renk={item.renk} gorsel={item.gorsel} boyut={48} />
                       <View style={{ flex: 1, marginLeft: 13, marginRight: 8 }}>
-                        <Text style={s.kartAd} numberOfLines={1}>
-                          {item.ad}
-                        </Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          <Text style={[s.kartAd, { flexShrink: 1 }]} numberOfLines={1}>
+                            {item.ad}
+                          </Text>
+                          {degisim && (
+                            <View
+                              style={[
+                                s.zamRozet,
+                                {
+                                  backgroundColor: degisim.arttiMi
+                                    ? R.turuncuAcik
+                                    : R.yesilAcik,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  s.zamRozetYazi,
+                                  { color: degisim.arttiMi ? R.turuncu : R.yesil },
+                                ]}
+                              >
+                                {degisim.arttiMi ? `+${degisim.yuzde}%` : `${degisim.yuzde}%`}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
                         <Text
                           style={[
                             s.kartAlt,
-                            deneme.aktif && { color: R.turuncu, fontWeight: "700" },
+                            deneme.aktif && !dondurulduMu && { color: R.turuncu, fontWeight: "700" },
                           ]}
                           numberOfLines={2}
                         >
@@ -663,62 +832,78 @@ export default function AnaSayfa() {
                       </View>
                       <View style={{ alignItems: "flex-end" }}>
                         <Text style={s.kartTutar}>
-                          {deneme.aktif ? para(0, item.birim) : para(item.tutar, item.birim)}
+                          {dondurulduMu || deneme.aktif
+                            ? para(0, item.birim)
+                            : para(payTutar, item.birim)}
                           <Text style={s.periyotEk}>
-                            {deneme.aktif
+                            {dondurulduMu
                               ? en
-                                ? " trial"
-                                : " deneme"
-                              : item.periyot === "yillik"
+                                ? " paused"
+                                : " pasif"
+                              : deneme.aktif
                                 ? en
-                                  ? " /yr"
-                                  : " /yıl"
-                                : en
-                                  ? " /mo"
-                                  : " /ay"}
+                                  ? " trial"
+                                  : " deneme"
+                                : item.periyot === "yillik"
+                                  ? en
+                                    ? " /yr"
+                                    : " /yıl"
+                                  : en
+                                    ? " /mo"
+                                    : " /ay"}
                           </Text>
                         </Text>
-                        {!deneme.aktif && item.periyot === "yillik" && (
+                        {!dondurulduMu && !deneme.aktif && item.periyot === "yillik" && (
                           <Text style={s.aylikKarsilik}>
                             ~{para(aylikTutar(item), item.birim)} {en ? "/mo" : "/ay"}
                           </Text>
                         )}
-                        {!deneme.aktif && item.birim !== anaBirim && (
+                        {!dondurulduMu && !deneme.aktif && item.birim !== anaBirim && (
                           <Text style={s.aylikKarsilik}>
                             ≈ {anaPara(aylikTutar(item), item.birim)} {en ? "/mo" : "/ay"}
                           </Text>
                         )}
-                        <View
-                          style={[
-                            s.rozet,
-                            {
-                              backgroundColor: yakin
-                                ? R.kirmiziAcik
-                                : deneme.aktif
-                                  ? R.turuncuAcik
-                                  : R.anaAcik,
-                            },
-                          ]}
-                        >
-                          <Text
+                        {dondurulduMu ? (
+                          <Pressable
+                            onPress={() => dondurDegistir(item.id)}
+                            hitSlop={6}
+                            style={[s.rozet, { backgroundColor: R.anaAcik }]}
+                          >
+                            <Text style={[s.rozetYazi, { color: R.ana }]}>
+                              {en ? "▶ Resume" : "▶ Devam ettir"}
+                            </Text>
+                          </Pressable>
+                        ) : (
+                          <View
                             style={[
-                              s.rozetYazi,
+                              s.rozet,
                               {
-                                color: yakin
-                                  ? R.kirmizi
+                                backgroundColor: yakin
+                                  ? R.kirmiziAcik
                                   : deneme.aktif
-                                    ? R.turuncu
-                                    : R.ana,
+                                    ? R.turuncuAcik
+                                    : R.anaAcik,
                               },
                             ]}
                           >
-                            {deneme.aktif
-                              ? en
+                            <Text
+                              style={[
+                                s.rozetYazi,
+                                {
+                                  color: yakin
+                                    ? R.kirmizi
+                                    : deneme.aktif
+                                      ? R.turuncu
+                                      : R.ana,
+                                },
+                              ]}
+                            >
+                              {deneme.aktif
                                 ? `⏳ ${kalanEtiket(kalem.kalan, dil)}`
-                                : `⏳ ${kalanEtiket(kalem.kalan, dil)}`
-                              : kalanEtiket(kalem.kalan, dil)}
-                          </Text>
-                        </View>
+                                : kalanEtiket(kalem.kalan, dil)}
+                            </Text>
+                          </View>
+                        )}
                       </View>
                     </Pressable>
                   );
@@ -1319,5 +1504,36 @@ function stilleriOlustur(
     },
     menuSecenekBaslik: { color: R.yazi, fontSize: 15, fontWeight: "800" },
     menuSecenekAlt: { color: R.soluk, fontSize: 12, marginTop: 2 },
+    icgoruKart: {
+      backgroundColor: R.kart,
+      borderRadius: 20,
+      padding: 15,
+      marginTop: 12,
+      gap: 10,
+      ...kartSinir,
+      ...golge,
+    },
+    icgoruBaslikSatir: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 2,
+    },
+    icgoruBaslik: { color: R.yazi, fontSize: 14, fontWeight: "800" },
+    icgoruSatir: { flexDirection: "row", alignItems: "center", gap: 10 },
+    icgoruIkonKutu: {
+      width: 28,
+      height: 28,
+      borderRadius: 9,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    icgoruMetin: { flex: 1, color: R.soluk, fontSize: 12, lineHeight: 17, fontWeight: "600" },
+    zamRozet: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    zamRozetYazi: { fontSize: 10, fontWeight: "800" },
   });
 }
