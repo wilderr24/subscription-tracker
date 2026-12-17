@@ -25,9 +25,9 @@ export const KATEGORILER = [
   "Diğer",
 ];
 
-export const FIYAT_KONTROL_TARIHI = "5 Aralık 2026";
+export const FIYAT_KONTROL_TARIHI = "17 Aralık 2026";
 export const TAHMINI_FIYAT_NOTU =
-  "Tahmini fiyatlar kesin ödeme tutarı değildir. Dövizli servislerde ABD aylık liste fiyatı 1 USD ≈ 50,99 TL kuruyla çevrilmiştir; vergi ve mağaza fiyatları farklı olabilir.";
+  "Tahmini fiyatlar kesin ödeme tutarı değildir. Dövizli servislerde ABD aylık liste fiyatı 1 USD ≈ 51,31 TL kuruyla çevrilmiştir; vergi ve mağaza fiyatları farklı olabilir.";
 
 export const KATALOG: Servis[] = [
   {
@@ -426,7 +426,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Aylık",
-        "fiyat": 611,
+        "fiyat": 615,
         "tahmini": true
       }
     ],
@@ -482,12 +482,12 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Bireysel · aylık",
-        "fiyat": 203,
+        "fiyat": 205,
         "tahmini": true
       },
       {
         "ad": "Aile · aylık eşdeğer (yıllık ödeme)",
-        "fiyat": 149,
+        "fiyat": 150,
         "tahmini": true
       }
     ],
@@ -501,7 +501,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Aylık",
-        "fiyat": 305,
+        "fiyat": 307,
         "tahmini": true
       }
     ],
@@ -515,7 +515,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Aylık",
-        "fiyat": 765,
+        "fiyat": 770,
         "tahmini": true
       }
     ],
@@ -529,7 +529,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Bireysel · aylık",
-        "fiyat": 3569,
+        "fiyat": 3591,
         "tahmini": true
       }
     ],
@@ -543,7 +543,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Plus · aylık",
-        "fiyat": 611,
+        "fiyat": 615,
         "tahmini": true
       }
     ],
@@ -557,12 +557,12 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Bireysel · aylık",
-        "fiyat": 662,
+        "fiyat": 667,
         "tahmini": true
       },
       {
         "ad": "Aile · aylık eşdeğer (yıllık ödeme)",
-        "fiyat": 509,
+        "fiyat": 513,
         "tahmini": true
       }
     ],
@@ -576,7 +576,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Aylık",
-        "fiyat": 611,
+        "fiyat": 615,
         "tahmini": true
       }
     ],
@@ -590,7 +590,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Pro · aylık",
-        "fiyat": 1020,
+        "fiyat": 1026,
         "tahmini": true
       }
     ],
@@ -604,17 +604,17 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Basic · aylık",
-        "fiyat": 510,
+        "fiyat": 513,
         "tahmini": true
       },
       {
         "ad": "Standard · aylık",
-        "fiyat": 1530,
+        "fiyat": 1539,
         "tahmini": true
       },
       {
         "ad": "Pro · aylık",
-        "fiyat": 3059,
+        "fiyat": 3079,
         "tahmini": true
       }
     ],
@@ -628,7 +628,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Aylık",
-        "fiyat": 611,
+        "fiyat": 615,
         "tahmini": true
       }
     ],
@@ -642,7 +642,7 @@ export const KATALOG: Servis[] = [
     "planlar": [
       {
         "ad": "Full seat · aylık",
-        "fiyat": 1020,
+        "fiyat": 1026,
         "tahmini": true
       }
     ],
