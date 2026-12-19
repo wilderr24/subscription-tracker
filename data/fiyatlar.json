@@ -1,7 +1,7 @@
 {
-  "surum": 3,
-  "kontrolTarihi": "17 Aralık 2026",
-  "not": "Tahmini fiyatlar kesin ödeme tutarı değildir. Dövizli servislerde ABD aylık liste fiyatı 1 USD ≈ 51,31 TL kuruyla çevrilmiştir; vergi ve mağaza fiyatları farklı olabilir.",
+  "surum": 4,
+  "kontrolTarihi": "19 Aralık 2026",
+  "not": "Tahmini fiyatlar kesin ödeme tutarı değildir. Dövizli servislerde ABD aylık liste fiyatı 1 USD ≈ 51,40 TL kuruyla çevrilmiştir; vergi ve mağaza fiyatları farklı olabilir.",
   "servisler": [
     {
       "id": "netflix",
@@ -399,7 +399,7 @@
       "planlar": [
         {
           "ad": "Aylık",
-          "fiyat": 615,
+          "fiyat": 616,
           "tahmini": true
         }
       ],
@@ -474,7 +474,7 @@
       "planlar": [
         {
           "ad": "Aylık",
-          "fiyat": 307,
+          "fiyat": 308,
           "tahmini": true
         }
       ],
@@ -488,7 +488,7 @@
       "planlar": [
         {
           "ad": "Aylık",
-          "fiyat": 770,
+          "fiyat": 771,
           "tahmini": true
         }
       ],
@@ -502,7 +502,7 @@
       "planlar": [
         {
           "ad": "Bireysel · aylık",
-          "fiyat": 3591,
+          "fiyat": 3597,
           "tahmini": true
         }
       ],
@@ -516,7 +516,7 @@
       "planlar": [
         {
           "ad": "Plus · aylık",
-          "fiyat": 615,
+          "fiyat": 616,
           "tahmini": true
         }
       ],
@@ -530,7 +530,7 @@
       "planlar": [
         {
           "ad": "Bireysel · aylık",
-          "fiyat": 667,
+          "fiyat": 668,
           "tahmini": true
         },
         {
@@ -549,7 +549,7 @@
       "planlar": [
         {
           "ad": "Aylık",
-          "fiyat": 615,
+          "fiyat": 616,
           "tahmini": true
         }
       ],
@@ -563,7 +563,7 @@
       "planlar": [
         {
           "ad": "Pro · aylık",
-          "fiyat": 1026,
+          "fiyat": 1028,
           "tahmini": true
         }
       ],
@@ -577,17 +577,17 @@
       "planlar": [
         {
           "ad": "Basic · aylık",
-          "fiyat": 513,
+          "fiyat": 514,
           "tahmini": true
         },
         {
           "ad": "Standard · aylık",
-          "fiyat": 1539,
+          "fiyat": 1542,
           "tahmini": true
         },
         {
           "ad": "Pro · aylık",
-          "fiyat": 3079,
+          "fiyat": 3084,
           "tahmini": true
         }
       ],
@@ -601,7 +601,7 @@
       "planlar": [
         {
           "ad": "Aylık",
-          "fiyat": 615,
+          "fiyat": 616,
           "tahmini": true
         }
       ],
@@ -615,7 +615,7 @@
       "planlar": [
         {
           "ad": "Full seat · aylık",
-          "fiyat": 1026,
+          "fiyat": 1028,
           "tahmini": true
         }
       ],
